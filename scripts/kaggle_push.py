@@ -149,17 +149,25 @@ def main() -> int:
     parser.add_argument("--slug", default=None)
     parser.add_argument("--message", default=None)
     parser.add_argument("--dry-run", action="store_true", help="stage locally, do not upload")
+    parser.add_argument("--no-code", action="store_true", help="reuse the current code dataset version")
     args = parser.parse_args()
 
     slug = args.slug or ("ednupscale-train-a-unet" if args.model == "A_unet" else "ednupscale-train-b-swinir")
-    code_folder = stage_code()
+    if args.no_code:
+        code_folder = BUILD / "code_dataset"
+        if not (code_folder / "dataset-metadata.json").is_file():
+            raise SystemExit("--no-code needs a previous staging; run without it once")
+        print("code dataset: reused (--no-code)")
+    else:
+        code_folder = stage_code()
     if args.dry_run:
         kernel_folder = stage_kernel(
             args.model, args.hours, args.per_category, args.eval_limit, slug, args.pool
         )
         print(f"dry run: code at {code_folder}, kernel at {kernel_folder}")
         return 0
-    publish_code(code_folder, args.message or f"code update for {slug}")
+    if not args.no_code:
+        publish_code(code_folder, args.message or f"code update for {slug}")
 
     kernel_folder = stage_kernel(args.model, args.hours, args.per_category, args.eval_limit, slug, args.pool)
     result = kaggle(["kernels", "push", "-p", str(kernel_folder), "-t", str(int(args.hours * 3600 + 3600))])
