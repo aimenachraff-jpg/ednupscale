@@ -32,12 +32,13 @@ result files. See [[PHASES]] for status.
   See [[DATASET]] and [[EXPERIMENTS]].
 
 **Current status**
-Phase 0: repo skeleton, config, vault, Kaggle hardware cell. Waiting for the
-real GPU report and explicit approval before Phase 1.
+Phases 1–7 implemented. Locally verified: 65 unit tests, a 12-step CPU smoke run
+for both models, evaluation and tiled inference on smoke checkpoints. Nothing has
+run on the real dataset yet. Phase 1 (collector) has never executed.
 
 **Next step**
-Run `kaggle/run.ipynb` cells 1–3 on Kaggle, paste the output, then the profile in
-`configs/config.yaml` and [[HARDWARE]] are updated with measured values.
+Run the Phase 0 hardware kernel through the Kaggle API, then collect the dataset,
+split it, and train A and B with the real split.
 
 **Repository**
 `https://github.com/aimenachraff-jpg/ednupscale` (private, branch `main`).

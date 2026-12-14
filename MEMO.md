@@ -14,10 +14,10 @@ Dernière mise à jour : 14 décembre 2026.
 
 **OBJECTIF** : restauration d'image aveugle en PyTorch, supervision uniquement synthétique du second ordre, aucune paire réelle. Sortie à la même taille ; le détail perdu n'est pas récupérable, des textures plausibles peuvent être hallucinées.
 
-**ÉTAT** : Phase 0 terminée, en attente d'approbation. Dépôt privé `aimenachraff-jpg/ednupscale`, branche `main`. Tests locaux 19/19, sanity PASS.
+**ÉTAT** : phases 1–7 codées, vérifiées en local (65 tests, smoke CPU A/B, évaluation, inférence tuilée). Rien n'a encore tourné sur le vrai dataset ; la collecte (phase 1) n'a jamais été exécutée. Dataset et entraînement réel en attente de la file GPU Kaggle.
 
-**DÉCISIONS** : calcul uniquement sur Kaggle ; aucun dataset ni poids téléchargé en local (paquets CPU légers autorisés, D016) ; profil `gpu_16_24gb` provisoire ; dégradations du second ordre ; perte L1 ; sélection du checkpoint par PSNR de validation.
+**DÉCISIONS** : calcul uniquement sur Kaggle ; aucun dataset ni poids téléchargé en local (paquets CPU légers autorisés, D016) ; B = attention par fenêtres from scratch, pas de SwinIR préentraîné (D017) ; kernels poussés via l'API Kaggle (D018) ; profil `gpu_16_24gb` provisoire.
 
-**OUVERT** : sortie matérielle Kaggle (GPU, VRAM, RAM, disque) non fournie ; profil à confirmer ; approbation pour la Phase 1.
+**OUVERT** : sortie matérielle Kaggle (kernel en file) ; collecte du dataset (clé Pexels) ; entraînement réel A et B ; évaluation réelle + photos réelles ; DDP non implémenté.
 
-**PROCHAIN** : lancer `kaggle/run.ipynb` cellules 1–3 sur Kaggle, coller la sortie, figer `hardware.profile`, puis Phase 1 (dataset propre).
+**PROCHAIN** : récupérer le rapport matériel, figer le profil, lancer la collecte puis le split, entraîner A et B, évaluer par palier.

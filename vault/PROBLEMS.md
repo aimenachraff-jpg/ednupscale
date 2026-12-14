@@ -26,3 +26,20 @@ sanitises error output so the token never lands in logs.
 
 `torch 2.3.0+cpu` locally. Irrelevant: local jobs are unit tests only. All GPU
 work happens on Kaggle; never install a CUDA wheel here.
+
+## P004 — Smoke checkpoint would not load in evaluation
+
+`load_model` rebuilt the architecture from `configs/config.yaml` while the smoke
+checkpoint was trained with a smaller width. Load failed with shape mismatches.
+Fix: the checkpoint stores its resolved config, and `load_model` builds from
+`state["config"]` when present.
+
+## P005 — `cv2.INTER_BILINEAR` does not exist
+
+The resize operator mapped config names directly to OpenCV constants; the real
+name is `INTER_LINEAR`. Fix: explicit `{area, bilinear, bicubic}` map.
+
+## P006 — Dataset passed the full config to the degradation pipeline
+
+`KeyError: 'tiers'`: the dataset forwarded the whole config instead of the
+`degradation` section. Fix: store `cfg["degradation"]` and pass that.

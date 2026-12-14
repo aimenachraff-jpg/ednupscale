@@ -25,8 +25,9 @@ report. Related: [[PROJECT]] · [[PHASES]] · [[EXPERIMENTS]]
 
 ## Measured report — PENDING
 
-Run `kaggle/phase0_hardware.py` (see `kaggle/CELLS.md`, cell 3) and paste the
-output. Fields required:
+Kernel `aymencharafedn/ednupscale-phase0-hw` was pushed through the Kaggle API on
+2026-12-14 and was still `QUEUED` in the GPU queue at the last check. Nothing is
+filled below until the JSON output is downloaded.
 
 - [ ] GPU model(s), count, VRAM per GPU, compute capability
 - [ ] total VRAM across GPUs

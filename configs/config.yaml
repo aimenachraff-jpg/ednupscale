@@ -85,6 +85,7 @@ data:
   # Loader (Phase 4)
   patch_size: 256           # overridden by hardware profile
   val_crops_per_image: 1
+  val_tier: medium          # fixed tier used for validation during training
   train_rotate90_prob: 0.5
   train_flip_prob: 0.5
 
@@ -150,24 +151,22 @@ degradation:
   # Rejection rules for unrealistic combinations (Phase 3).
   realism_guard:
     max_simultaneous_extremes: 1   # blur + noise + resize cannot all be maxed
-    reject_uniform_ops: true
     min_laplacian_after: 8.0       # keep some structure, avoid mush
 
 models:
   A_unet:
     arch: residual_unet
     base_width: 32
-    depth: 4
+    depth: 3
     norm: group
     dropout: 0.0
   B_swinir:
-    arch: swinir
-    scale: 1
-    embed_dim: 96
-    depths: [6, 6, 6, 6]
-    heads: [6, 6, 6, 6]
+    arch: swin_lite          # SwinIR-inspired window attention, trained from scratch
+    dims: [64, 128, 256]
+    blocks: [2, 2, 2]
+    heads: [4, 8, 16]
     window_size: 8
-    pretrained: true               # downloads only after explicit approval
+    pretrained: false        # official SwinIR weights need explicit approval
 
 train:
   batch_size: 8             # overridden by hardware profile
@@ -194,6 +193,7 @@ train:
 
 eval:
   metrics: [psnr, ssim, lpips]
+  max_val_images: 100       # cap per tier so a full eval fits one session
   lpips_net: alex           # alex | vgg (vgg weights need approval)
   per_tier: true
   crop_border: 4

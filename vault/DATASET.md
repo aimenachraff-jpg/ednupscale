@@ -7,7 +7,8 @@ status: planned
 
 # Dataset
 
-Nothing downloaded yet. Counts stay `—` until the Phase 1 run reports them.
+Nothing downloaded yet (collector implemented, never executed). Counts stay `—`
+until the Phase 1 run reports them.
 Related: [[PHASES]] · [[DECISIONS]] · [[PROJECT]]
 
 ## Sources and licences

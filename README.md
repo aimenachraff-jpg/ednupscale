@@ -4,8 +4,9 @@ Blind image restoration in PyTorch, trained **only on synthetic degradations**,
 with no paired dataset. A single model maps a degraded image to a plausible clean
 image at the **same resolution**.
 
-> **Phase 0 (setup).** No model is trained yet. This repo currently contains the
-> skeleton, the single-source config, the local tests and the Kaggle runner.
+> **Status: phases 1–7 implemented and smoke-tested locally on synthetic images.**
+> The real dataset, the real training runs and the real metrics still happen on
+> Kaggle. No number in this repo comes from the real dataset yet.
 
 ## Honest limitations
 
@@ -49,6 +50,8 @@ Local checks (no dataset, no weights):
 ```bash
 python -m pytest tests -q
 python scripts/sanity_phase0.py
+python -m src.train.run --model A_unet --smoke
+python -m src.metrics.evaluate --model A_unet --smoke --limit 4 --no-lpips
 ```
 
 ## Phase 0 — hardware report
@@ -79,20 +82,31 @@ real report).
 
 ## Planned phases and commands
 
-| Phase | Status | Command (on Kaggle, planned) |
+| Phase | Status | Command (on Kaggle) |
 | --- | --- | --- |
-| 0 | done, awaiting approval | `python kaggle/phase0_hardware.py` |
-| 1 | pending | `python -m src.data.collect --config configs/config.yaml` |
-| 2 | pending | `python -m src.data.split --config configs/config.yaml` |
-| 3 | pending | `python -m src.degradations.preview --grid 20` |
-| 4 | pending | `python -m pytest tests -q` |
-| 5 | pending | `python -m src.train.run --model A_unet` / `--model B_swinir` |
-| 6 | pending | `python -m src.metrics.evaluate --ckpt checkpoints/best.pt` |
-| 7 | pending | `python enhance.py --input in/ --output out/` |
-| 8 | optional | GAN fine-tune, curriculum, ONNX, Gradio |
+| 0 | done | `python kaggle/phase0_hardware.py` |
+| 1 | code written, not run (needs API key) | `python -m src.data.collect --per-category 375` |
+| 2 | implemented, unit-tested | `python -m src.data.split` |
+| 3 | implemented, unit-tested | `python -m src.degradations.preview --n 20` |
+| 4 | implemented, unit-tested | `python -m pytest tests -q` |
+| 5 | implemented, smoke-tested on CPU | `python -m src.train.run --model A_unet` |
+| 6 | implemented, smoke-tested on CPU | `python -m src.metrics.evaluate --model A_unet --real` |
+| 7 | implemented, smoke-tested on CPU | `python enhance.py --input in/ --output out/` |
+| 8 | not implemented (optional) | GAN fine-tune, curriculum, ONNX, Gradio |
 
-Commands for phases 1–8 are targets, not implemented entry points yet. Nothing
-was run beyond Phase 0.
+Nothing has been trained on the real dataset yet: the collector needs
+`PEXELS_API_KEY` and the GPU jobs need the Kaggle queue.
+
+## Models
+
+| Key | Architecture | Params | Weights |
+| --- | --- | --- | --- |
+| `A_unet` | residual U-Net, width 32, depth 3 | 2.37 M | from scratch |
+| `B_swinir` | window-attention U-Net (SwinIR-inspired) | 2.16 M | from scratch |
+
+Official pretrained SwinIR is **not** used: the weights are heavy and were not
+approved. B keeps the useful part (window self-attention at three scales) and is
+trained under the same budget, loss and evaluation as A.
 
 ## Evaluation protocol
 

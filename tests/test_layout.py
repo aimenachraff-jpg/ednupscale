@@ -25,12 +25,13 @@ def test_gitignore_covers_heavy_artifacts() -> None:
 
 def test_no_dataset_files_in_repo() -> None:
     heavy = {".png", ".jpg", ".jpeg", ".webp", ".pth", ".pt", ".ckpt"}
+    ignored = {"data", "outputs", "checkpoints", "__pycache__", ".pytest_cache"}
     offenders = [
         path
         for path in ROOT.rglob("*")
         if path.is_file()
         and path.suffix.lower() in heavy
         and ".git" not in path.parts
-        and "data" not in path.parts
+        and not ignored & set(path.relative_to(ROOT).parts)
     ]
     assert not offenders, f"unexpected binary files: {offenders}"

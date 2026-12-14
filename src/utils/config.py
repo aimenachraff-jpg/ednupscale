@@ -105,6 +105,25 @@ def apply_profile(
     return resolved
 
 
+def apply_path_root(config: Mapping[str, Any], root: str | Path) -> dict[str, Any]:
+    """Rewrite the mutable paths under ``root`` (local smoke runs, tests)."""
+    resolved = copy.deepcopy(dict(config))
+    base = Path(root)
+    resolved.setdefault("paths", {}).update(
+        {
+            "repo_root": str(base),
+            "data_root": str(base / "data"),
+            "clean_dir": str(base / "data" / "clean"),
+            "metadata_csv": str(base / "data" / "metadata.csv"),
+            "splits_dir": str(base / "data" / "splits"),
+            "checkpoint_dir": str(base / "checkpoints"),
+            "output_dir": str(base / "outputs"),
+            "log_dir": str(base / "outputs" / "logs"),
+        }
+    )
+    return resolved
+
+
 def validate_config(config: Mapping[str, Any]) -> None:
     """Fail fast on structural mistakes; keep checks cheap and explicit."""
     for dotted, expected in _REQUIRED.items():

@@ -27,3 +27,6 @@ Related: [[PROJECT]] · [[PHASES]] · [[HARDWARE]]
 | D014 | 2026-12-14 | No dataset images or checkpoints are committed; `metadata.csv` and splits are. | Small files come back to the local repo, heavy files stay on Kaggle. |
 | D015 | 2026-12-14 | Image count target ~3000 (375 per category × 8 categories). | Enough diversity for from-scratch training without blowing the 20 GB cap. |
 | D016 | 2026-12-14 | Amend D002: light CPU-only code packages may be installed locally; datasets, image corpora, pretrained weights and CUDA builds stay Kaggle-only. | The network quota is the real limit — images and weights are heavy, a small CPU wheel is not. |
+| D017 | 2026-12-14 | Experiment B is a from-scratch window-attention U-Net (SwinIR-inspired), not pretrained SwinIR. | Pretrained weights need approval and a heavy download; from scratch keeps A/B fair at ~2.2 M params each. |
+| D018 | 2026-12-14 | Kaggle kernels are pushed and fetched through the Kaggle API (`kaggle kernels push/output`), not manually. | Removes copy-paste from the loop; only small JSON/PNG outputs come back locally. |
+| D019 | 2026-12-14 | Smoke tests use generated shape images and their metrics are labelled "not results". | Proves the code runs without pretending to measure quality. |

@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 
@@ -156,7 +157,7 @@ def suggest_profile(gpus: list[dict[str, Any]]) -> str:
     return "gpu_24gb_plus"
 
 
-def main() -> int:
+def main(out_path: str | None = None) -> int:
     try:
         import torch
 
@@ -222,8 +223,19 @@ def main() -> int:
     print("--- JSON (copy from here to the next marker) ---")
     print(json.dumps(report, indent=2))
     print("--- end JSON ---")
+
+    if out_path:
+        target = Path(out_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(f"wrote: {target}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Phase 0 hardware report")
+    parser.add_argument("--out", default=None, help="optional JSON output path")
+    args = parser.parse_args()
+    raise SystemExit(main(args.out))
