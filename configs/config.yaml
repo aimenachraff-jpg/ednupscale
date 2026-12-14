@@ -17,13 +17,16 @@ project:
   deterministic: false      # true = slower, bit-reproducible on the same GPU
 
 paths:
+  # Code is copied here from the private code dataset; checkpoints and logs are
+  # downloaded after the run. The image corpus stays in /kaggle/temp so it is
+  # never part of the kernel output.
   repo_root: /kaggle/working/ednupscale
   working_dir: /kaggle/working
   temp_dir: /kaggle/temp
-  data_root: /kaggle/working/ednupscale/data
-  clean_dir: /kaggle/working/ednupscale/data/clean
-  metadata_csv: /kaggle/working/ednupscale/data/metadata.csv
-  splits_dir: /kaggle/working/ednupscale/data/splits
+  data_root: /kaggle/temp/ednupscale/data
+  clean_dir: /kaggle/temp/ednupscale/data/clean
+  metadata_csv: /kaggle/temp/ednupscale/data/metadata.csv
+  splits_dir: /kaggle/temp/ednupscale/data/splits
   real_test_dir: /kaggle/input/ednupscale-real-photos
   checkpoint_dir: /kaggle/working/ednupscale/checkpoints
   output_dir: /kaggle/working/ednupscale/outputs
@@ -54,7 +57,7 @@ hardware:
       patch_size: 256
       batch_size: 8
       amp: true
-      num_workers: 4
+      num_workers: 3         # 4 vCPUs on Kaggle; leave one for the main process
       allow_swinir: true
     gpu_24gb_plus:
       patch_size: 320
@@ -64,8 +67,15 @@ hardware:
       allow_swinir: true
 
 data:
-  # Collection (Phase 1)
-  min_short_side: 1024
+  # Collection (Phase 1). The corpus is the Pexels 110k mirror hosted on Kaggle
+  # (innominate817/pexels-110k-768p-min-jpg, short side >= 768, Pexels licence).
+  # The official API collector stays as a fallback when a key is available.
+  source: kaggle_mirror
+  mirror: innominate817/pexels-110k-768p-min-jpg
+  pool: all                 # all = train straight off the mount | per_category = filtered copy
+  max_train_images: 0       # 0 = no cap (pool: all only)
+  val_count: 300            # fixed validation size for pool: all
+  min_short_side: 512      # mirror is 768p min; selector keeps a margin
   target_downscale: 2       # INTER_AREA downscale removes old compression
   blur_laplacian_threshold: 60.0
   phash_hamming_threshold: 6
@@ -172,7 +182,7 @@ train:
   batch_size: 8             # overridden by hardware profile
   num_workers: 4            # overridden by hardware profile
   amp: true                 # overridden by hardware profile
-  epochs: 30
+  epochs: 60                # 60k steps; the wall-clock budget usually caps first
   iters_per_epoch: 1000
   max_hours_per_run: 8.0    # stay well below the 12 h Kaggle session limit
   lr: 1.0e-4

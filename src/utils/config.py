@@ -8,6 +8,7 @@ loss and evaluation settings stay identical across GPUs.
 from __future__ import annotations
 
 import copy
+import os
 from pathlib import Path
 from typing import Any, Mapping, MutableMapping
 
@@ -56,7 +57,12 @@ class ConfigError(ValueError):
 
 
 def load_config(path: str | Path | None = None) -> dict[str, Any]:
-    """Load the YAML config as a plain dict (no profile applied)."""
+    """Load the YAML config as a plain dict (no profile applied).
+
+    A few path keys can be overridden by environment variables so one image of
+    the code can be pointed at a different corpus without editing the file
+    (used by the Kaggle runner, which discovers the mounted dataset at runtime).
+    """
     config_path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
     if not config_path.is_file():
         raise ConfigError(f"config not found: {config_path}")
@@ -64,7 +70,30 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
         data = yaml.safe_load(handle)
     if not isinstance(data, dict):
         raise ConfigError(f"config root must be a mapping, got {type(data).__name__}")
-    return data
+    return apply_env_overrides(data)
+
+
+_ENV_PATHS: dict[str, str] = {
+    "EDN_CLEAN_DIR": "paths.clean_dir",
+    "EDN_DATA_ROOT": "paths.data_root",
+    "EDN_METADATA_CSV": "paths.metadata_csv",
+    "EDN_SPLITS_DIR": "paths.splits_dir",
+    "EDN_CHECKPOINT_DIR": "paths.checkpoint_dir",
+    "EDN_OUTPUT_DIR": "paths.output_dir",
+    "EDN_LOG_DIR": "paths.log_dir",
+    "EDN_REAL_DIR": "paths.real_test_dir",
+}
+
+
+def apply_env_overrides(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Apply ``EDN_*`` environment path overrides; no-op when none are set."""
+    resolved = copy.deepcopy(dict(config))
+    for variable, dotted in _ENV_PATHS.items():
+        value = os.environ.get(variable)
+        if value:
+            section, key = dotted.split(".")
+            resolved.setdefault(section, {})[key] = value
+    return resolved
 
 
 def get(config: Mapping[str, Any], dotted: str, default: Any = _MISSING) -> Any:

@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import copy
 import csv
-import itertools
 import math
 import time
 from pathlib import Path
@@ -220,13 +219,17 @@ def train(cfg: dict, model_name: str, device: torch.device) -> None:
     val_batch = next(iter(val_loader))
 
     started = time.time()
-    batch_stream = itertools.cycle(train_loader)
+    iterator = iter(train_loader)
     model.train()
 
     for epoch in range(start_epoch, int(train_cfg["epochs"])):
         for _ in range(int(train_cfg["iters_per_epoch"])):
             step += 1
-            batch = next(batch_stream)
+            try:
+                batch = next(iterator)
+            except StopIteration:
+                iterator = iter(train_loader)
+                batch = next(iterator)
             degraded = batch["degraded"].to(device, non_blocking=True)
             clean = batch["clean"].to(device, non_blocking=True)
 
@@ -258,11 +261,13 @@ def train(cfg: dict, model_name: str, device: torch.device) -> None:
                 with torch.no_grad():
                     with _autocast(device, amp):
                         prediction = ema.module(val_batch["degraded"].to(device)).clamp(0, 1)
-                _save_grid(
-                    val_batch["degraded"], prediction.cpu(), val_batch["clean"],
-                    log_dir / "samples" / f"{model_name}_step{step}.png",
-                )
-                if score > best_psnr:
+                improved = score > best_psnr
+                if improved:
+                    _save_grid(
+                        val_batch["degraded"], prediction.cpu(), val_batch["clean"],
+                        log_dir / "samples" / f"{model_name}_step{step}.png",
+                    )
+                if improved:
                     best_psnr, stale = score, 0
                     torch.save({"model": model.state_dict(), "ema": ema.module.state_dict(),
                                 "config": cfg, "step": step, "psnr": score, "model_name": model_name},
@@ -278,7 +283,12 @@ def train(cfg: dict, model_name: str, device: torch.device) -> None:
                            latest)
 
             if (time.time() - started) / 3600.0 > float(train_cfg["max_hours_per_run"]):
-                print("time budget reached; stopping cleanly")
+                print("time budget reached; saving and stopping cleanly")
+                torch.save({"model": model.state_dict(), "ema": ema.module.state_dict(),
+                            "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(),
+                            "scaler": scaler.state_dict(), "epoch": epoch, "step": step,
+                            "best_psnr": best_psnr, "stale": stale, "config": cfg, "model_name": model_name},
+                           latest)
                 return
 
             if stale >= int(train_cfg["early_stop_patience"]):
@@ -297,10 +307,13 @@ def main() -> int:
     parser.add_argument("--config", default=None)
     parser.add_argument("--profile", default=None)
     parser.add_argument("--smoke", action="store_true", help="tiny synthetic CPU run")
+    parser.add_argument("--hours", type=float, default=None, help="override the per-run time budget")
     parser.add_argument("--device", default=None)
     args = parser.parse_args()
 
     cfg = apply_profile(load_config(args.config), args.profile)
+    if args.hours is not None:
+        cfg["train"]["max_hours_per_run"] = float(args.hours)
     if args.smoke:
         _smoke_overrides(cfg)
         _resolve_paths(cfg, REPO_ROOT / "outputs" / "smoke")

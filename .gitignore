@@ -26,6 +26,7 @@ data/*
 # Training artifacts
 checkpoints/
 outputs/
+build/
 runs/
 *.pth
 *.pt

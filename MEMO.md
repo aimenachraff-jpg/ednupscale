@@ -14,10 +14,10 @@ Dernière mise à jour : 14 décembre 2026.
 
 **OBJECTIF** : restauration d'image aveugle en PyTorch, supervision uniquement synthétique du second ordre, aucune paire réelle. Sortie à la même taille ; le détail perdu n'est pas récupérable, des textures plausibles peuvent être hallucinées.
 
-**ÉTAT** : phases 1–7 codées, vérifiées en local (65 tests, smoke CPU A/B, évaluation, inférence tuilée). Rien n'a encore tourné sur le vrai dataset ; la collecte (phase 1) n'a jamais été exécutée. Dataset et entraînement réel en attente de la file GPU Kaggle.
+**ÉTAT** : phases 1–7 codées. 76 tests locaux passent ; flux complet simulé en local sur un faux montage (split + métadonnées + 2 pas d'entraînement + éval + benchmark). Corpus réel = miroir Kaggle Pexels 110k (`innominate817/pexels-110k-768p-min-jpg`), entraînement direct sur le montage (`pool: all`, aucune copie), validation fixe de 300 images. Dataset de code privé créé ; kernel A v1 en file, v2 (correctifs) en attente d'un créneau GPU (limite 2 sessions).
 
-**DÉCISIONS** : calcul uniquement sur Kaggle ; aucun dataset ni poids téléchargé en local (paquets CPU légers autorisés, D016) ; B = attention par fenêtres from scratch, pas de SwinIR préentraîné (D017) ; kernels poussés via l'API Kaggle (D018) ; profil `gpu_16_24gb` provisoire.
+**DÉCISIONS** : calcul uniquement sur Kaggle ; paquets CPU légers autorisés, datasets/poids non (D016) ; miroir Pexels plutôt que l'API (D020) ; publication d'un benchmark public + modèle Kaggle public (D021) ; code livré en dataset Kaggle privé (D022) ; chemins surchargés par env, décodage JPEG réduit (D023) ; B = attention par fenêtres from scratch, sans poids SwinIR (D017).
 
-**OUVERT** : sortie matérielle Kaggle (kernel en file) ; collecte du dataset (clé Pexels) ; entraînement réel A et B ; évaluation réelle + photos réelles ; DDP non implémenté.
+**OUVERT** : file GPU Kaggle ; rapport matériel ; entraînement réel A et B ; publication du benchmark et du modèle ; DDP non implémenté.
 
-**PROCHAIN** : récupérer le rapport matériel, figer le profil, lancer la collecte puis le split, entraîner A et B, évaluer par palier.
+**PROCHAIN** : pousser le kernel v2, récupérer les sorties, publier le dataset et le modèle, remplir [[EXPERIMENTS]] avec les vrais chiffres.

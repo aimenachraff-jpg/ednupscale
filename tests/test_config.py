@@ -79,3 +79,11 @@ def test_bad_patch_size_is_rejected(config: dict) -> None:
     broken = {**config, "data": {**config["data"], "patch_size": 250}}
     with pytest.raises(ConfigError):
         validate_config(broken)
+
+
+def test_env_override_redirects_clean_dir(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("EDN_CLEAN_DIR", str(tmp_path))
+    resolved = load_config()
+    assert resolved["paths"]["clean_dir"] == str(tmp_path)
+    monkeypatch.delenv("EDN_CLEAN_DIR")
+    assert load_config()["paths"]["clean_dir"] != str(tmp_path)

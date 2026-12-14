@@ -20,7 +20,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from src.data.dataset import center_crop, list_images, read_rgb, resize_min_side, seed_for
+from src.data.dataset import center_crop, list_images, read_rgb, read_rgb_capped, resize_min_side, seed_for
 from src.data.split import read_list
 from src.degradations.pipeline import DegradationPipeline
 from src.inference.tiled import enhance_image
@@ -50,7 +50,7 @@ def tier_items(cfg: dict, paths: list[Path], tier: str, limit: int):
     patch = int(cfg["data"]["patch_size"])
     base = int(cfg["project"]["val_seed"])
     for path in paths[:limit]:
-        clean = center_crop(resize_min_side(read_rgb(path), patch), patch)
+        clean = center_crop(resize_min_side(read_rgb_capped(path, patch), patch), patch)
         pipeline = DegradationPipeline(cfg["degradation"], seed=seed_for(path.name, base))
         yield path.name, pipeline(clean, tier=tier), clean
 

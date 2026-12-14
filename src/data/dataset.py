@@ -38,6 +38,38 @@ def read_rgb(path: str | Path) -> np.ndarray:
     return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
 
+# JPEG DCT scaling: decode at 1/2 or 1/4 resolution, much faster on large photos.
+_REDUCED_FLAGS = {2: cv2.IMREAD_REDUCED_COLOR_2, 4: cv2.IMREAD_REDUCED_COLOR_4}
+
+
+def read_rgb_capped(path: str | Path, min_side: int) -> np.ndarray:
+    """Decode a JPEG at the largest reduction that still keeps ``min_side`` px.
+
+    Corpus photos can be 20 MP+; decoding them fully for a 256 px crop wastes
+    most of the step time. PNG/WebP and small images fall back to a full decode.
+    """
+    source = Path(path)
+    if source.suffix.lower() not in {".jpg", ".jpeg"}:
+        return read_rgb(source)
+    try:
+        from PIL import Image
+
+        with Image.open(source) as handle:
+            width, height = handle.size
+    except Exception:  # noqa: BLE001 - fall back to a normal read
+        return read_rgb(source)
+
+    short = min(width, height)
+    factor = next((value for value in (4, 2) if short >= value * min_side), 1)
+    if factor == 1:
+        return read_rgb(source)
+
+    image = cv2.imread(str(source), _REDUCED_FLAGS[factor])
+    if image is None:
+        return read_rgb(source)
+    return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+
+
 def seed_for(name: str, base: int) -> int:
     """Stable per-image seed: same image always gets the same degradation."""
     digest = hashlib.blake2b(name.encode("utf-8"), digest_size=4).digest()
@@ -106,7 +138,7 @@ class RestorationDataset(Dataset):
 
     def __getitem__(self, index: int) -> dict[str, torch.Tensor | str]:
         path = self.paths[index]
-        image = _resize_min_side(read_rgb(path), self.patch_size)
+        image = _resize_min_side(read_rgb_capped(path, self.patch_size), self.patch_size)
 
         if self.train:
             rng = np.random.default_rng(int(np.random.randint(0, 2**31 - 1)))

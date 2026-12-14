@@ -52,3 +52,12 @@ def worker_init_fn(worker_id: int) -> None:
     seed = (base + int(worker_id)) % (2**32)
     np.random.seed(seed)
     random.seed(seed)
+
+    # One OpenCV thread per worker: 3 workers on a 4-vCPU Kaggle box otherwise
+    # oversubscribe and the degradation chain gets slower, not faster.
+    try:
+        import cv2
+
+        cv2.setNumThreads(1)
+    except ImportError:  # pragma: no cover
+        pass

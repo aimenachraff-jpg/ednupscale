@@ -1,0 +1,173 @@
+"""Package the repo as a private Kaggle code dataset and push a training kernel.
+
+    python scripts/kaggle_push.py --model A_unet --hours 6
+    python scripts/kaggle_push.py --model B_swinir --hours 6 --per-category 375
+
+Why a code dataset: the GitHub repo is private, so a Kaggle kernel cannot clone
+it anonymously. The zip is attached read-only and unpacked to /kaggle/working.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / "build" / "kaggle"
+CODE_ID = "aymencharafedn/ednupscale-code"
+MIRROR_ID = "innominate817/pexels-110k-768p-min-jpg"
+INCLUDE = [
+    "src",
+    "configs",
+    "kaggle",
+    "scripts",
+    "tests",
+    "enhance.py",
+    "requirements.txt",
+    "pytest.ini",
+    "README.md",
+]
+SKIP_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache"}
+
+
+def kaggle(args: list[str], timeout: int = 900) -> subprocess.CompletedProcess:
+    print(f"$ kaggle {' '.join(args)}")
+    result = subprocess.run(["kaggle", *args], capture_output=True, text=True, timeout=timeout)
+    output = (result.stdout or "") + (result.stderr or "")
+    print("\n".join(line for line in output.splitlines() if "RequestsDependencyWarning" not in line)[-4000:])
+    return result
+
+
+def iter_files() -> list[Path]:
+    files: list[Path] = []
+    for entry in INCLUDE:
+        path = ROOT / entry
+        if path.is_file():
+            files.append(path)
+        elif path.is_dir():
+            files.extend(
+                item
+                for item in path.rglob("*")
+                if item.is_file() and not SKIP_DIRS & set(item.parts) and item.suffix != ".pyc"
+            )
+    return sorted(files)
+
+
+def stage_code() -> Path:
+    folder = BUILD / "code_dataset"
+    if folder.exists():
+        import shutil
+
+        shutil.rmtree(folder)
+    folder.mkdir(parents=True)
+    for path in iter_files():
+        target = folder / path.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(path.read_bytes())
+    metadata = {
+        "title": "ednupscale code",
+        "id": CODE_ID,
+        "licenses": [{"name": "MIT"}],
+    }
+    (folder / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    print(f"code: {len(iter_files())} files staged as a tree")
+    return folder
+
+
+def dataset_exists() -> bool:
+    result = kaggle(["datasets", "list", "-m", "--csv"], timeout=300)
+    return CODE_ID in (result.stdout or "")
+
+
+def wait_ready(attempts: int = 40) -> None:
+    for _ in range(attempts):
+        result = kaggle(["datasets", "status", CODE_ID], timeout=300)
+        text = ((result.stdout or "") + (result.stderr or "")).lower()
+        if "ready" in text or "ok" in text:
+            return
+        time.sleep(15)
+    print("warning: dataset status not confirmed ready; pushing anyway")
+
+
+def publish_code(folder: Path, message: str) -> None:
+    if dataset_exists():
+        result = kaggle(["datasets", "version", "-p", str(folder), "-m", message, "-r", "zip"])
+    else:
+        result = kaggle(["datasets", "create", "-p", str(folder), "-r", "zip"])
+    if result.returncode != 0 and "already exists" in ((result.stdout or "") + (result.stderr or "")).lower():
+        kaggle(["datasets", "version", "-p", str(folder), "-m", message, "-r", "zip"])
+    wait_ready()
+
+
+def stage_kernel(model: str, hours: float, per_category: int, eval_limit: int, slug: str, pool: str) -> Path:
+    folder = BUILD / f"kernel_{slug}"
+    folder.mkdir(parents=True, exist_ok=True)
+    source = (ROOT / "kaggle" / "run_experiment.py").read_text(encoding="utf-8")
+    injected = (
+        "import os as _os\n"
+        f'_os.environ.setdefault("EDN_MODEL", "{model}")\n'
+        f'_os.environ.setdefault("EDN_HOURS", "{hours}")\n'
+        f'_os.environ.setdefault("EDN_POOL", "{pool}")\n'
+        f'_os.environ.setdefault("EDN_PER_CATEGORY", "{per_category}")\n'
+        f'_os.environ.setdefault("EDN_EVAL_LIMIT", "{eval_limit}")\n'
+    )
+    marker = 'if __name__ == "__main__":'
+    index = source.rfind(marker)
+    if index < 0:
+        raise SystemExit("run_experiment.py has no __main__ block")
+    (folder / "kernel.py").write_text(source[:index] + injected + source[index:], encoding="utf-8")
+
+    metadata = {
+        "id": f"aymencharafedn/{slug}",
+        "title": f"ednupscale train {model}",
+        "code_file": "kernel.py",
+        "language": "python",
+        "kernel_type": "script",
+        "is_private": True,
+        "enable_gpu": True,
+        "enable_internet": True,
+        "dataset_sources": [CODE_ID, MIRROR_ID],
+        "competition_sources": [],
+        "kernel_sources": [],
+        "model_sources": [],
+    }
+    (folder / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    return folder
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Push the training kernel to Kaggle")
+    parser.add_argument("--model", default="A_unet", choices=["A_unet", "B_swinir"])
+    parser.add_argument("--hours", type=float, default=6.0)
+    parser.add_argument("--pool", default="all", choices=["all", "per_category"])
+    parser.add_argument("--per-category", type=int, default=375)
+    parser.add_argument("--eval-limit", type=int, default=100)
+    parser.add_argument("--slug", default=None)
+    parser.add_argument("--message", default=None)
+    parser.add_argument("--dry-run", action="store_true", help="stage locally, do not upload")
+    args = parser.parse_args()
+
+    slug = args.slug or ("ednupscale-train-a-unet" if args.model == "A_unet" else "ednupscale-train-b-swinir")
+    code_folder = stage_code()
+    if args.dry_run:
+        kernel_folder = stage_kernel(
+            args.model, args.hours, args.per_category, args.eval_limit, slug, args.pool
+        )
+        print(f"dry run: code at {code_folder}, kernel at {kernel_folder}")
+        return 0
+    publish_code(code_folder, args.message or f"code update for {slug}")
+
+    kernel_folder = stage_kernel(args.model, args.hours, args.per_category, args.eval_limit, slug, args.pool)
+    result = kaggle(["kernels", "push", "-p", str(kernel_folder), "-t", str(int(args.hours * 3600 + 3600))])
+    if result.returncode != 0:
+        return result.returncode
+    print(f"pushed: https://www.kaggle.com/code/aymencharafedn/{slug}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

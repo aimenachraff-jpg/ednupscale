@@ -16,6 +16,7 @@ REQUIRED = {
     "EXPERIMENTS",
     "PROBLEMS",
     "DATASET",
+    "PUBLISHING",
     "Index",
 }
 

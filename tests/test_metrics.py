@@ -47,3 +47,11 @@ def test_split_changes_with_seed() -> None:
     _, val_a = split_names(names, 0.1, seed=1)
     _, val_b = split_names(names, 0.1, seed=2)
     assert val_a != val_b
+
+
+def test_split_can_fix_the_validation_size() -> None:
+    names = [f"img_{index:05d}.png" for index in range(10_000)]
+    train, val = split_names(names, 0.1, seed=2024, val_count=300)
+    assert len(val) == 300
+    assert len(train) == 9_700
+    assert not set(train) & set(val)

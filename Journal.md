@@ -17,3 +17,8 @@ projet: ednupscale
 - Bugs trouvés et corrigés : config du checkpoint à la place de la config courante, `cv2.INTER_BILINEAR`, section `degradation` passée au pipeline.
 - Kernel matériel poussé via l'API Kaggle (`aymencharafedn/ednupscale-phase0-hw`), en file GPU.
 - En attente : rapport matériel, collecte du dataset, entraînement réel.
+- 2026-12-14 : dataset réel = miroir Kaggle Pexels 110k. `pool: all` : entraînement direct sur le montage, aucune copie ; split avec 300 images de validation fixes. Mode `per_category` conservé (sous-ensemble filtré de 375/classe).
+- Ajout `--attach` (métadonnées seules) pour la provenance du benchmark ; surcharge des chemins par `EDN_*` ; décodage JPEG 1/2–1/4 pour les grosses photos.
+- Flux complet simulé en local sur un faux montage (24 photos) : split, métadonnées, 2 pas d'entraînement, évaluation, benchmark. 76 tests passent.
+- Dataset de code privé `ednupscale-code` créé. Kernel A v1 poussé puis v2 (correctifs mémoire) bloqué par la limite de 2 sessions GPU.
+- Publication préparée : `scripts/publish_kaggle.py` (dataset benchmark public + modèle Kaggle public, garde-fous anti-smoke).

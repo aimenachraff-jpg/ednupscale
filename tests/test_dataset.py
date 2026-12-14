@@ -77,3 +77,19 @@ def test_read_rgb_roundtrip(tmp_path: Path) -> None:
     path = tmp_path / "red.png"
     cv2.imwrite(str(path), cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
     assert read_rgb(path)[0, 0, 0] == 200
+
+
+def test_capped_read_shrinks_large_jpegs(tmp_path: Path) -> None:
+    from src.data.dataset import read_rgb_capped
+
+    image = np.random.default_rng(0).integers(0, 256, (512, 512, 3), dtype=np.uint8)
+    path = tmp_path / "big.jpg"
+    cv2.imwrite(str(path), cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
+    # 512 px short side, min side 128 -> decoded at 1/4 (DCT scaling)
+    assert read_rgb_capped(path, 128).shape == (128, 128, 3)
+    # small request keeps the full resolution
+    assert read_rgb_capped(path, 512).shape == (512, 512, 3)
+    # PNG never uses DCT scaling
+    png = tmp_path / "big.png"
+    cv2.imwrite(str(png), cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
+    assert read_rgb_capped(png, 128).shape == (512, 512, 3)

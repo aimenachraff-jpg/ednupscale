@@ -43,3 +43,17 @@ name is `INTER_LINEAR`. Fix: explicit `{area, bilinear, bicubic}` map.
 
 `KeyError: 'tiers'`: the dataset forwarded the whole config instead of the
 `degradation` section. Fix: store `cfg["degradation"]` and pass that.
+
+## P007 — `itertools.cycle` cached every batch (would OOM Kaggle RAM)
+
+The train loop cycled the loader with `itertools.cycle`, which keeps every batch
+it yields: ~3.4 GB of float tensors after one epoch at batch 8 / 256 px. Fix:
+recreate the iterator on `StopIteration`. Also saves `latest.pt` when the time
+budget ends, instead of returning with an older checkpoint.
+
+## P008 — Kaggle kernel slug did not resolve to the requested id
+
+Pushing id `.../ednupscale-train-a` with title "ednupscale train A_unet" made
+Kaggle create `ednupscale-train-a-unet` (title wins). Fix: the default slug now
+matches the title. The CLI also has no cancel command and the account allows 2
+concurrent GPU sessions, so a fix can only be pushed when a slot frees.
