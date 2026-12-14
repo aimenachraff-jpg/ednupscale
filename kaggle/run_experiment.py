@@ -105,6 +105,24 @@ def stage_hardware(log: Tee) -> None:
     run([PY, "kaggle/phase0_hardware.py", "--out", str(RESULTS / "hardware.json")], log)
 
 
+def prepare_paths(log: Tee) -> None:
+    """Make sure the small writable files have a home that actually exists.
+
+    Measured on Kaggle (2026-12-15): `/kaggle/temp` reports 0 GiB and is not
+    usable, so splits and metadata live under `/kaggle/working` (a couple of MB,
+    and useful in the downloaded output).
+    """
+    root = Path("/kaggle/working/ednupscale/data")
+    root.mkdir(parents=True, exist_ok=True)
+    probe = root / ".write_test"
+    probe.write_text("ok", encoding="utf-8")
+    probe.unlink()
+    os.environ.setdefault("EDN_DATA_ROOT", str(root))
+    os.environ.setdefault("EDN_METADATA_CSV", str(root / "metadata.csv"))
+    os.environ.setdefault("EDN_SPLITS_DIR", str(root / "splits"))
+    log(f"data root: {root} (writable)")
+
+
 def stage_data(log: Tee) -> Path:
     """Prepare splits and (in `all` mode) point the whole config at the mount.
 
@@ -240,6 +258,7 @@ def main() -> int:
 
         bootstrap(log)
         marks["bootstrap"] = time.time()
+        prepare_paths(log)
         stage_hardware(log)
         marks["hardware"] = time.time()
         stage_data(log)

@@ -2,55 +2,61 @@
 tags:
   - hardware
   - ednupscale
-status: pending-report
+status: measured
 ---
 
 # Hardware
 
-Kaggle GPU is not known yet. The table below is the **starting assumption only**
-(from the brief), not a measurement. Measured values replace it after the Phase 0
-report. Related: [[PROJECT]] · [[PHASES]] · [[EXPERIMENTS]]
+Measured on Kaggle on 2026-12-15 by kernel `aymencharafedn/ednupscale-phase0-hw`
+(raw JSON: `outputs/kaggle_hw/hardware.json`, kept out of git). Nothing below is
+an assumption. Related: [[PROJECT]] · [[PHASES]] · [[EXPERIMENTS]] · [[DECISIONS]]
 
-## Starting assumptions (not measured)
+## Measured report
 
-| Hardware | Model | Batch | Patch | Notes |
-| --- | --- | --- | --- | --- |
-| CPU only | small residual U-Net | 1 | 128 | fallback, very slow |
-| GPU 4–6 GB | lightweight | 2–4 | 128–192 | no SwinIR |
-| GPU 8–12 GB | lightweight | 4–8 | 256 | SwinIR unlikely |
-| GPU 16–24 GB | A and B likely feasible with AMP | 8 | 256 | current default |
-| GPU 24 GB+ | room for SwinIR, bigger batches | 8 | 320 | — |
+| Item | Value |
+| --- | --- |
+| GPU | 2 × Tesla T4, 14.56 GiB each, 29.12 GiB total, compute 7.5 (sm_75), 40 SMs each |
+| Driver / CUDA | 580.178.04 / CUDA 13.0 |
+| torch | 2.11.0+cu130, Python 3.13.16 |
+| CPU | Intel Xeon @ 2.00 GHz, **2 physical / 4 logical** |
+| RAM | 31.35 GiB total, 29.64 GiB free at report time |
+| Disk | `/kaggle/working` 19.52 GiB total, 19.5 free; `/kaggle/input` 19.52; `/` 8.16 TB, 2.51 TB free |
+| `/kaggle/temp` | **not usable: reports 0.0 GiB** |
+| Internet | reachable from the notebook |
+| Script's suggestion | `gpu_8_12gb` (it judges per-GPU VRAM) |
 
-`configs/config.yaml` currently selects `hardware.profile: gpu_16_24gb`.
+## Consequences
 
-## Measured report — PENDING
+- **One T4 is used.** The training loop is single-GPU; DDP is not implemented, so
+  the second T4 idles. Recorded as an open risk, not a surprise.
+- **No `/kaggle/temp`.** All writable paths point under `/kaggle/working`
+  (splits + metadata are ~2 MB; the corpus stays on the read-only mount). The
+  runner also probes writability before doing anything else.
+- **4 logical CPUs** → `num_workers: 3` (one core left for the main process) and
+  one OpenCV thread per worker.
+- **AMP on**: T4 is fp16-strong; `torch.amp.GradScaler` used (torch 2.11
+  deprecates `torch.cuda.amp`).
+- **Batch 8 at 256 px** fits comfortably for a ~2.4 M-parameter model; if B OOMs,
+  drop to profile `gpu_8_12gb` (batch 6) — the only thing that changes.
 
-Kernel `aymencharafedn/ednupscale-phase0-hw` was pushed through the Kaggle API on
-2026-12-14 and was still `QUEUED` in the GPU queue at the last check. Nothing is
-filled below until the JSON output is downloaded.
-
-- [ ] GPU model(s), count, VRAM per GPU, compute capability
-- [ ] total VRAM across GPUs
-- [ ] driver / CUDA / cuDNN / torch versions
-- [ ] CPU physical and logical cores, CPU model
-- [ ] RAM total and free
-- [ ] disk: `/kaggle/working` total and free, `/kaggle/temp`, `/kaggle/input`
-- [ ] internet reachable from the notebook
-
-## Chosen config — PENDING
+## Chosen config
 
 | Item | Value | Why |
 | --- | --- | --- |
-| profile | TBD | suggested by the script, confirmed manually |
-| GPUs used | TBD | DataParallel/DDP only if it gives a clear speedup |
-| AMP | TBD | fp16 expected on T4 |
-| effective batch | TBD | batch × grad accumulation |
-| expected VRAM per run | TBD | measured in Phase 5, not guessed |
+| profile | `gpu_15gb_t4` | measured 14.56 GiB per GPU, patch 256, batch 8, AMP, 3 workers |
+| GPUs used | 1 of 2 | loop is single-GPU; DDP deferred |
+| AMP | yes | T4 fp16 throughput, half the activation memory |
+| effective batch | 8 | patch 256, no accumulation |
+| checkpoints | every 500 steps | sessions can be pre-empted at any time |
 
 ## Operational notes
 
-- `/kaggle/working` is capped at 20 GB and is the only persisted output.
-- `/kaggle/temp` is scratch and is lost when the session ends.
-- Sessions die without warning: checkpoints every `train.ckpt_every_steps`
-  (500) steps, resume enabled, `max_hours_per_run: 8` < 12 h limit.
+- `/kaggle/working` is capped at ~19.5 GiB and is the only collected output; the
+  image corpus is never written there.
+- Kernel ids must match their title slug, or Kaggle silently creates a different
+  slug.
+- The account allows 2 concurrent batch GPU sessions and the CLI has no cancel
+  command, so a stale queued kernel can block a fix for hours.
+- Sessions die without warning: `train.ckpt_every_steps: 500`, resume enabled,
+  `train.max_hours_per_run: 6` (pushed with `-t 25200`).
 - Two T4s do not scale linearly; measure before enabling DDP.

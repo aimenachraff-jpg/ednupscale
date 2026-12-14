@@ -17,23 +17,25 @@ project:
   deterministic: false      # true = slower, bit-reproducible on the same GPU
 
 paths:
-  # Code is copied here from the private code dataset; checkpoints and logs are
-  # downloaded after the run. The image corpus stays in /kaggle/temp so it is
-  # never part of the kernel output.
+  # Code is copied here from the private code dataset; checkpoints, logs and the
+  # small data files (splits, metadata) go to /kaggle/working too, because the
+  # measured environment has no usable /kaggle/temp (0 GiB free).
+  # The image corpus itself stays on the read-only mount: nothing large is ever
+  # written to the working directory.
   repo_root: /kaggle/working/ednupscale
   working_dir: /kaggle/working
-  temp_dir: /kaggle/temp
-  data_root: /kaggle/temp/ednupscale/data
-  clean_dir: /kaggle/temp/ednupscale/data/clean
-  metadata_csv: /kaggle/temp/ednupscale/data/metadata.csv
-  splits_dir: /kaggle/temp/ednupscale/data/splits
+  temp_dir: /kaggle/working/tmp
+  data_root: /kaggle/working/ednupscale/data
+  clean_dir: /kaggle/working/ednupscale/data/clean
+  metadata_csv: /kaggle/working/ednupscale/data/metadata.csv
+  splits_dir: /kaggle/working/ednupscale/data/splits
   real_test_dir: /kaggle/input/ednupscale-real-photos
   checkpoint_dir: /kaggle/working/ednupscale/checkpoints
   output_dir: /kaggle/working/ednupscale/outputs
   log_dir: /kaggle/working/ednupscale/outputs/logs
 
 hardware:
-  profile: gpu_16_24gb      # CONFIRM after the Phase 0 report
+  profile: gpu_15gb_t4      # CONFIRMED 2026-12-15: 2x Tesla T4, 14.56 GiB each
   profiles:
     cpu:
       patch_size: 128
@@ -53,11 +55,17 @@ hardware:
       amp: true
       num_workers: 3
       allow_swinir: false
+    gpu_15gb_t4:             # measured Kaggle T4 x2 box (single-GPU training)
+      patch_size: 256
+      batch_size: 8
+      amp: true
+      num_workers: 3
+      allow_swinir: true
     gpu_16_24gb:
       patch_size: 256
       batch_size: 8
       amp: true
-      num_workers: 3         # 4 vCPUs on Kaggle; leave one for the main process
+      num_workers: 3
       allow_swinir: true
     gpu_24gb_plus:
       patch_size: 320

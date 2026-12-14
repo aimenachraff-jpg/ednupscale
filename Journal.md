@@ -21,4 +21,5 @@ projet: ednupscale
 - Ajout `--attach` (métadonnées seules) pour la provenance du benchmark ; surcharge des chemins par `EDN_*` ; décodage JPEG 1/2–1/4 pour les grosses photos.
 - Flux complet simulé en local sur un faux montage (24 photos) : split, métadonnées, 2 pas d'entraînement, évaluation, benchmark. 76 tests passent.
 - Dataset de code privé `ednupscale-code` créé. Kernel A v1 poussé puis v2 (correctifs mémoire) bloqué par la limite de 2 sessions GPU.
-- Publication préparée : `scripts/publish_kaggle.py` (dataset benchmark public + modèle Kaggle public, garde-fous anti-smoke).
+- Publication préparée : `scripts/publish_kaggle.py` (dataset benchmark public + modèle Kaggle public, garde-fous anti-smoke), vérifiée en dry-run.
+- 2026-12-15 : rapport matériel reçu (2 × Tesla T4 14,56 Gio, 4 CPU logiques, torch 2.11/cu130, `/kaggle/temp` = 0 Gio). Profil `gpu_15gb_t4`, un seul GPU. Chemins d'écriture déplacés vers `/kaggle/working` ; `GradScaler` compatible torch 2.11 ; sonde d'écriture au démarrage du kernel. Kernel A v1 terminé en ERROR (aucune sortie), v3 poussé avec les correctifs.

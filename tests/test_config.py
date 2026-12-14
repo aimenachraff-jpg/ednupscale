@@ -25,7 +25,7 @@ def test_config_file_is_valid(config: dict) -> None:
 
 def test_every_profile_resolves(config: dict) -> None:
     names = sorted(get(config, "hardware.profiles"))
-    assert names == ["cpu", "gpu_16_24gb", "gpu_24gb_plus", "gpu_4_6gb", "gpu_8_12gb"]
+    assert names == ["cpu", "gpu_15gb_t4", "gpu_16_24gb", "gpu_24gb_plus", "gpu_4_6gb", "gpu_8_12gb"]
     for name in names:
         resolved = apply_profile(config, name)
         assert resolved["hardware"]["resolved_profile"] == name

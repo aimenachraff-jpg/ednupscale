@@ -57,7 +57,12 @@ def _autocast(device: torch.device, enabled: bool):
 
 
 def _scaler(device: torch.device, enabled: bool):
-    return torch.cuda.amp.GradScaler(enabled=enabled and device.type == "cuda")
+    """AMP grad scaler across torch versions (2.11 deprecates torch.cuda.amp)."""
+    active = enabled and device.type == "cuda"
+    try:
+        return torch.amp.GradScaler(device.type, enabled=active)
+    except (AttributeError, TypeError):  # pragma: no cover - older torch
+        return torch.cuda.amp.GradScaler(enabled=active)
 
 
 def _resolve_paths(cfg: dict, smoke_root: Path | None) -> None:

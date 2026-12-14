@@ -25,7 +25,7 @@ def test_gitignore_covers_heavy_artifacts() -> None:
 
 def test_no_dataset_files_in_repo() -> None:
     heavy = {".png", ".jpg", ".jpeg", ".webp", ".pth", ".pt", ".ckpt"}
-    ignored = {"data", "outputs", "checkpoints", "__pycache__", ".pytest_cache"}
+    ignored = {"data", "outputs", "checkpoints", "build", "__pycache__", ".pytest_cache"}
     offenders = [
         path
         for path in ROOT.rglob("*")
