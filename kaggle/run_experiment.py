@@ -80,19 +80,43 @@ def _zip_has_repo(archive: Path) -> bool:
         return False
 
 
-def locate_code(log: Tee, attempts: int = 60, delay: int = 5) -> Path:
-    """Find the attached code dataset, tolerating a slow mount.
+def _iter_dirs(root: Path, max_depth: int = 5, cap: int = 600):
+    """Breadth-first directory walk that never descends into image folders."""
+    queue: list[tuple[Path, int]] = [(root, 0)]
+    visited = 0
+    while queue and visited < cap:
+        current, depth = queue.pop(0)
+        visited += 1
+        yield current
+        if depth >= max_depth:
+            continue
+        try:
+            children = [path for path in current.iterdir() if path.is_dir()]
+        except OSError:
+            continue
+        for child in children:
+            if child.name == "images":
+                continue
+            queue.append((child, depth + 1))
 
-    Script kernels have been seen to start before `/kaggle/input` is populated,
-    so this waits and reports the listing instead of failing at second 2.
+
+def _is_repo(folder: Path) -> bool:
+    return (folder / "src" / "data" / "select.py").is_file()
+
+
+def locate_code(log: Tee, attempts: int = 30, delay: int = 5) -> Path:
+    """Find the attached code dataset anywhere under /kaggle/input.
+
+    Measured 2026-12-15: kernels see `/kaggle/input/datasets/<owner>/<slug>/...`
+    instead of `/kaggle/input/<slug>`, and the mount appears after the script
+    starts. So: wait, then walk a bounded tree instead of guessing one path.
     """
     for attempt in range(1, attempts + 1):
         if INPUT.is_dir():
-            candidates = [INPUT / "ednupscale-code", *sorted(p for p in INPUT.iterdir() if p.is_dir())]
-            for candidate in candidates:
-                if (candidate / "src" / "data" / "select.py").is_file():
-                    return candidate
-                for archive in sorted(candidate.glob("*.zip")):
+            for folder in _iter_dirs(INPUT):
+                if _is_repo(folder):
+                    return folder
+                for archive in folder.glob("*.zip"):
                     if _zip_has_repo(archive):
                         return archive
         log(f"code dataset not visible yet (attempt {attempt}/{attempts}); /kaggle/input = {_list_input()}")
@@ -125,11 +149,11 @@ def _search_images_root() -> Path | None:
     for candidate in known:
         if candidate.is_dir() and next(candidate.glob("*.jpg"), None) is not None:
             return candidate
-    for depth in (1, 2, 3):
-        pattern = "/".join(["*"] * depth)
-        for folder in MIRROR_ROOT.glob(f"{pattern}/images"):
-            if folder.is_dir() and next(folder.glob("*.jpg"), None) is not None:
-                return folder
+    if INPUT.is_dir():
+        for folder in _iter_dirs(INPUT):
+            images = folder / "images"
+            if images.is_dir() and next(images.glob("*.jpg"), None) is not None:
+                return images
     return None
 
 
