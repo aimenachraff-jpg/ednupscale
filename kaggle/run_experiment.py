@@ -26,7 +26,7 @@ from pathlib import Path
 
 REPO = Path("/kaggle/working/ednupscale")
 RESULTS = Path("/kaggle/working/results")
-CODE_ZIP = Path("/kaggle/input/ednupscale-code/ednupscale-code.zip")
+INPUT = Path("/kaggle/input")
 MIRROR_ROOT = Path("/kaggle/input/pexels-110k-768p-min-jpg")
 PY = sys.executable or "python"
 TIMINGS: dict[str, float] = {}
@@ -64,24 +64,59 @@ def run(command: list[str], log: Tee, cwd: Path = REPO, timeout: float | None = 
     log(f"  ({time.time() - started:.1f}s)")
 
 
+def _list_input() -> str:
+    if not INPUT.is_dir():
+        return "missing"
+    return ", ".join(sorted(path.name for path in INPUT.iterdir())) or "empty"
+
+
+def _zip_has_repo(archive: Path) -> bool:
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(archive) as handle:
+            return any(name.startswith("src/data/select.py") for name in handle.namelist())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def locate_code(log: Tee, attempts: int = 60, delay: int = 5) -> Path:
+    """Find the attached code dataset, tolerating a slow mount.
+
+    Script kernels have been seen to start before `/kaggle/input` is populated,
+    so this waits and reports the listing instead of failing at second 2.
+    """
+    for attempt in range(1, attempts + 1):
+        if INPUT.is_dir():
+            candidates = [INPUT / "ednupscale-code", *sorted(p for p in INPUT.iterdir() if p.is_dir())]
+            for candidate in candidates:
+                if (candidate / "src" / "data" / "select.py").is_file():
+                    return candidate
+                for archive in sorted(candidate.glob("*.zip")):
+                    if _zip_has_repo(archive):
+                        return archive
+        log(f"code dataset not visible yet (attempt {attempt}/{attempts}); /kaggle/input = {_list_input()}")
+        time.sleep(delay)
+    raise FileNotFoundError(f"code dataset never appeared; /kaggle/input = {_list_input()}")
+
+
 def bootstrap(log: Tee) -> None:
     if REPO.exists():
         shutil.rmtree(REPO)
     REPO.mkdir(parents=True)
-    source = Path("/kaggle/input/ednupscale-code")
-    if (source / "src").is_dir():
+    source = locate_code(log)
+    if source.is_dir():
         shutil.copytree(source, REPO, dirs_exist_ok=True)
-    elif CODE_ZIP.is_file():
-        shutil.unpack_archive(str(CODE_ZIP), str(REPO))
     else:
-        raise FileNotFoundError(f"code dataset missing at {source}")
+        shutil.unpack_archive(str(source), str(REPO))
+        log(f"code: unpacked {source.name}")
     missing = [name for name in ("src", "configs", "kaggle/phase0_hardware.py") if not (REPO / name).exists()]
     if missing:
         raise RuntimeError(f"code dataset incomplete, missing: {missing}")
-    log(f"code: {len(list(REPO.rglob('*.py')))} python files unpacked into {REPO}")
+    log(f"code: {len(list(REPO.rglob('*.py')))} python files from {source} into {REPO}")
 
 
-def find_images_root(log: Tee) -> Path:
+def _search_images_root() -> Path | None:
     known = [
         MIRROR_ROOT / "images",
         MIRROR_ROOT / MIRROR_ROOT.name / "images",
@@ -89,16 +124,24 @@ def find_images_root(log: Tee) -> Path:
     ]
     for candidate in known:
         if candidate.is_dir() and next(candidate.glob("*.jpg"), None) is not None:
-            log(f"images: {candidate}")
             return candidate
     for depth in (1, 2, 3):
         pattern = "/".join(["*"] * depth)
         for folder in MIRROR_ROOT.glob(f"{pattern}/images"):
             if folder.is_dir() and next(folder.glob("*.jpg"), None) is not None:
-                log(f"images: {folder} (found at depth {depth})")
                 return folder
-    entries = [str(path.relative_to(MIRROR_ROOT)) for path in MIRROR_ROOT.glob("*")][:10]
-    raise FileNotFoundError(f"cannot locate the image folder under {MIRROR_ROOT}; top level: {entries}")
+    return None
+
+
+def find_images_root(log: Tee, attempts: int = 60, delay: int = 5) -> Path:
+    for attempt in range(1, attempts + 1):
+        found = _search_images_root()
+        if found is not None:
+            log(f"images: {found}")
+            return found
+        log(f"image mount not visible yet (attempt {attempt}/{attempts}); /kaggle/input = {_list_input()}")
+        time.sleep(delay)
+    raise FileNotFoundError(f"cannot locate the image folder under {MIRROR_ROOT}; /kaggle/input = {_list_input()}")
 
 
 def stage_hardware(log: Tee) -> None:
