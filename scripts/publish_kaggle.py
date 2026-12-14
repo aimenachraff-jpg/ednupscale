@@ -77,6 +77,9 @@ def dataset(args: argparse.Namespace) -> int:
         "licenses": [{"name": "other"}],
     }
     (folder / "dataset-metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    if args.dry_run:
+        print(f"dry run: benchmark staged at {folder} ({summary['images']} images)")
+        return 0
     push_dataset("datasets", folder, args.message, public=not args.private)
     print(f"dataset: https://www.kaggle.com/datasets/{DATASET_ID}")
     return 0
@@ -204,6 +207,11 @@ def model(args: argparse.Namespace) -> int:
         json.dumps(instance_metadata, indent=2), encoding="utf-8"
     )
 
+    if args.dry_run:
+        print(f"dry run: model staged at {model_dir}, instance at {instance_dir}")
+        print(f"  params {params_mb:.2f} M, psnr {psnr:.2f} dB, step {int(state.get('step', 0))}")
+        return 0
+
     create_model = kaggle(["models", "create", "-p", str(model_dir)])
     if create_model.returncode != 0 and "exists" in ((create_model.stdout or "") + (create_model.stderr or "")).lower():
         kaggle(["models", "update", "-p", str(model_dir)])
@@ -225,6 +233,7 @@ def model(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Publish to Kaggle")
     parser.add_argument("--private", action="store_true", help="stage privately instead of public")
+    parser.add_argument("--dry-run", action="store_true", help="stage locally, upload nothing")
     parser.add_argument("--message", default="update")
     sub = parser.add_subparsers(dest="command", required=True)
 
