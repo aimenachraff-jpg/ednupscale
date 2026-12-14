@@ -1,0 +1,42 @@
+# ---------------------------------------------------------------------------
+# ednupscale — only code, configs, docs and small result files are committed.
+# Rule of thumb: if it is a dataset, a checkpoint or a large image, it stays out.
+# ---------------------------------------------------------------------------
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets (never commit)
+.env
+kaggle.json
+*.kaggle.json
+
+# Heavy data (Kaggle-only)
+data/*
+!data/README.md
+!data/.gitkeep
+!data/metadata.csv
+!data/splits/
+!data/splits/**
+
+# Training artifacts
+checkpoints/
+outputs/
+runs/
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.safetensors
+*.npy
+*.npz
+*.log
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini

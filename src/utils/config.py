@@ -1,0 +1,148 @@
+"""Config loading, validation and hardware-profile resolution.
+
+Every hyperparameter lives in ``configs/config.yaml``. A hardware profile may
+override only the four runtime keys listed in ``_PROFILE_KEYS``, so model,
+loss and evaluation settings stay identical across GPUs.
+"""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from typing import Any, Mapping, MutableMapping
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG_PATH = REPO_ROOT / "configs" / "config.yaml"
+
+# Keys a hardware profile is allowed to override: (section, key).
+_PROFILE_KEYS: tuple[tuple[str, str], ...] = (
+    ("data", "patch_size"),
+    ("train", "batch_size"),
+    ("train", "amp"),
+    ("train", "num_workers"),
+)
+
+# Dotted paths that must exist, with the type they must have.
+_REQUIRED: dict[str, type | tuple[type, ...]] = {
+    "project.seed": int,
+    "project.val_seed": int,
+    "paths.data_root": str,
+    "paths.clean_dir": str,
+    "paths.splits_dir": str,
+    "paths.checkpoint_dir": str,
+    "paths.output_dir": str,
+    "hardware.profile": str,
+    "hardware.profiles": dict,
+    "data.patch_size": int,
+    "data.val_fraction": float,
+    "data.min_short_side": int,
+    "degradation.tiers": dict,
+    "degradation.op_prob": dict,
+    "models": dict,
+    "train.lr": (int, float),
+    "train.batch_size": int,
+    "train.epochs": int,
+    "eval.metrics": list,
+    "inference.tile_size": int,
+}
+
+_MISSING = object()
+
+
+class ConfigError(ValueError):
+    """Raised when the config file is structurally invalid."""
+
+
+def load_config(path: str | Path | None = None) -> dict[str, Any]:
+    """Load the YAML config as a plain dict (no profile applied)."""
+    config_path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
+    if not config_path.is_file():
+        raise ConfigError(f"config not found: {config_path}")
+    with config_path.open("r", encoding="utf-8") as handle:
+        data = yaml.safe_load(handle)
+    if not isinstance(data, dict):
+        raise ConfigError(f"config root must be a mapping, got {type(data).__name__}")
+    return data
+
+
+def get(config: Mapping[str, Any], dotted: str, default: Any = _MISSING) -> Any:
+    """Read a nested key with ``"a.b.c"`` syntax."""
+    node: Any = config
+    for part in dotted.split("."):
+        if not isinstance(node, Mapping) or part not in node:
+            if default is _MISSING:
+                raise KeyError(f"missing config key: {dotted}")
+            return default
+        node = node[part]
+    return node
+
+
+def apply_profile(
+    config: Mapping[str, Any], profile: str | None = None
+) -> dict[str, Any]:
+    """Return a deep copy with the hardware profile merged in.
+
+    The source config is never mutated, so tests and experiments can build
+    several resolved configs from one file.
+    """
+    resolved = copy.deepcopy(dict(config))
+    profiles = get(resolved, "hardware.profiles")
+    name = profile or get(resolved, "hardware.profile")
+
+    if name not in profiles:
+        available = ", ".join(sorted(profiles))
+        raise ConfigError(f"unknown hardware profile '{name}' (available: {available})")
+
+    values = profiles[name]
+    for section, key in _PROFILE_KEYS:
+        if key in values:
+            resolved.setdefault(section, {})[key] = values[key]
+
+    resolved["hardware"]["resolved_profile"] = name
+    validate_config(resolved)
+    return resolved
+
+
+def validate_config(config: Mapping[str, Any]) -> None:
+    """Fail fast on structural mistakes; keep checks cheap and explicit."""
+    for dotted, expected in _REQUIRED.items():
+        try:
+            value = get(config, dotted)
+        except KeyError as exc:
+            raise ConfigError(str(exc)) from None
+        if not isinstance(value, expected):
+            raise ConfigError(
+                f"{dotted} must be {expected}, got {type(value).__name__}"
+            )
+
+    patch = get(config, "data.patch_size")
+    if patch <= 0 or patch % 16 != 0:
+        raise ConfigError(f"data.patch_size must be a positive multiple of 16, got {patch}")
+
+    fraction = float(get(config, "data.val_fraction"))
+    if not 0.0 < fraction < 1.0:
+        raise ConfigError(f"data.val_fraction must be in (0, 1), got {fraction}")
+
+    tiers: MutableMapping[str, Any] = get(config, "degradation.tiers")
+    if not tiers:
+        raise ConfigError("degradation.tiers is empty")
+    weights = [float(spec["weight"]) for spec in tiers.values()]
+    if abs(sum(weights) - 1.0) > 1e-6:
+        raise ConfigError(f"degradation tier weights must sum to 1.0, got {sum(weights)}")
+    for name, spec in tiers.items():
+        low, high = spec["ops_per_pass"]
+        if not 1 <= low <= high:
+            raise ConfigError(f"tier '{name}' has invalid ops_per_pass: {spec['ops_per_pass']}")
+
+    for op, prob in get(config, "degradation.op_prob").items():
+        if not 0.0 <= float(prob) <= 1.0:
+            raise ConfigError(f"degradation.op_prob.{op} must be in [0, 1], got {prob}")
+
+    if float(get(config, "train.lr")) <= 0:
+        raise ConfigError("train.lr must be positive")
+    if int(get(config, "train.batch_size")) <= 0:
+        raise ConfigError("train.batch_size must be positive")
+    if int(get(config, "inference.tile_size")) <= 0:
+        raise ConfigError("inference.tile_size must be positive")

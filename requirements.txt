@@ -1,0 +1,28 @@
+# ---------------------------------------------------------------------------
+# ednupscale dependencies
+#
+# IMPORTANT: Kaggle images already ship a CUDA build of torch/torchvision,
+# numpy, pillow, opencv and scikit-image. Do NOT reinstall them on Kaggle.
+# This file documents what the code needs; the Kaggle setup cell only installs
+# packages that are actually missing.
+#
+# Nothing here is installed on the local machine: local use is limited to
+# syntax checks and unit tests.
+# ---------------------------------------------------------------------------
+
+# Core (present on Kaggle)
+numpy>=1.24
+pillow>=10.0
+pyyaml>=6.0
+tqdm>=4.66
+scikit-image>=0.22
+opencv-python-headless>=4.8   # Kaggle provides `opencv`, same API
+
+# GPU stack: provided by Kaggle, never reinstalled there
+# torch>=2.1
+# torchvision>=0.16
+
+# Optional extras, install on Kaggle only when the phase needs them
+# lpips==0.1.4              # Phase 5/6 perceptual metric
+# tensorboard>=2.16         # Phase 5 logs (CSV fallback exists)
+# pyiqa>=0.1.11             # Phase 6 no-reference metrics (NIQE/BRISQUE/MUSIQ)

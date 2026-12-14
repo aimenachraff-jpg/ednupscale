@@ -1,0 +1,211 @@
+# ===========================================================================
+# ednupscale — single source of truth for hyperparameters.
+#
+# Phase 0 file. Defaults target a ~16 GB GPU (Kaggle T4 x2 / P100) and are
+# provisional until the real hardware report in vault/HARDWARE.md is filled.
+# Kaggle paths are used because every heavy job runs there.
+#
+# Profile overrides only these keys:
+#   data.patch_size, train.batch_size, train.amp, train.num_workers
+# Everything else stays identical across hardware for a fair comparison.
+# ===========================================================================
+
+project:
+  name: ednupscale
+  seed: 1337                # python / numpy / torch base seed
+  val_seed: 4242            # fixed validation crops + degradation
+  deterministic: false      # true = slower, bit-reproducible on the same GPU
+
+paths:
+  repo_root: /kaggle/working/ednupscale
+  working_dir: /kaggle/working
+  temp_dir: /kaggle/temp
+  data_root: /kaggle/working/ednupscale/data
+  clean_dir: /kaggle/working/ednupscale/data/clean
+  metadata_csv: /kaggle/working/ednupscale/data/metadata.csv
+  splits_dir: /kaggle/working/ednupscale/data/splits
+  real_test_dir: /kaggle/input/ednupscale-real-photos
+  checkpoint_dir: /kaggle/working/ednupscale/checkpoints
+  output_dir: /kaggle/working/ednupscale/outputs
+  log_dir: /kaggle/working/ednupscale/outputs/logs
+
+hardware:
+  profile: gpu_16_24gb      # CONFIRM after the Phase 0 report
+  profiles:
+    cpu:
+      patch_size: 128
+      batch_size: 1
+      amp: false
+      num_workers: 2
+      allow_swinir: false
+    gpu_4_6gb:
+      patch_size: 160
+      batch_size: 3
+      amp: true
+      num_workers: 2
+      allow_swinir: false
+    gpu_8_12gb:
+      patch_size: 256
+      batch_size: 6
+      amp: true
+      num_workers: 3
+      allow_swinir: false
+    gpu_16_24gb:
+      patch_size: 256
+      batch_size: 8
+      amp: true
+      num_workers: 4
+      allow_swinir: true
+    gpu_24gb_plus:
+      patch_size: 320
+      batch_size: 8
+      amp: true
+      num_workers: 4
+      allow_swinir: true
+
+data:
+  # Collection (Phase 1)
+  min_short_side: 1024
+  target_downscale: 2       # INTER_AREA downscale removes old compression
+  blur_laplacian_threshold: 60.0
+  phash_hamming_threshold: 6
+  images_per_category_target: 375   # 8 categories -> ~3000 images
+  categories:
+    - portrait
+    - landscape
+    - urban
+    - indoor
+    - night
+    - text_signs
+    - food
+    - texture
+  # Split (Phase 2) — by image, before any degradation
+  val_fraction: 0.10
+  split_seed: 2024
+  # Loader (Phase 4)
+  patch_size: 256           # overridden by hardware profile
+  val_crops_per_image: 1
+  train_rotate90_prob: 0.5
+  train_flip_prob: 0.5
+
+degradation:
+  # Phase 3 — second order: the chain runs twice with different parameters.
+  enabled: true
+  final_jpeg_prob: 0.8      # last pass after both chains, never changes size
+  tiers:
+    easy:
+      weight: 0.40
+      passes: 2
+      ops_per_pass: [1, 2]
+    medium:
+      weight: 0.40
+      passes: 2
+      ops_per_pass: [2, 3]
+    hard:
+      weight: 0.20
+      passes: 2
+      ops_per_pass: [3, 5]
+  # Per-op probability (not uniform sampling), order is shuffled per pass.
+  op_prob:
+    blur: 0.60
+    noise: 0.60
+    resize: 0.50
+    jpeg: 0.80
+    color: 0.50
+    oversharpen: 0.20
+    chroma_banding: 0.30
+    vignette: 0.20
+  blur:
+    gaussian_sigma: [0.6, 3.0]
+    iso_prob: 0.30
+    motion_length: [5, 25]
+    defocus_radius: [2, 9]
+  noise:
+    gaussian_sigma: [2.0, 18.0]
+    poisson_scale: [0.05, 0.60]
+    iso_grain: [0.0, 0.35]
+    color_prob: 0.50
+  resize:
+    downscale: [1.2, 2.5]
+    # nearest-neighbour is excluded on purpose (unrealistic + unfair)
+    interpolation: [area, bilinear, bicubic]
+  jpeg:
+    quality: [20, 90]
+    repeats: [1, 3]
+    webp_prob: 0.10
+  color:
+    brightness: [0.75, 1.25]
+    contrast: [0.70, 1.30]
+    gamma: [0.70, 1.50]
+    saturation: [0.50, 1.50]
+    cast_strength: [0.00, 0.12]
+  oversharpen:
+    amount: [0.5, 2.0]
+    radius: [1.0, 3.0]
+  banding:
+    bits: [5, 7]
+    chroma_subsample: [420, 422]
+  vignette:
+    strength: [0.10, 0.50]
+  # Rejection rules for unrealistic combinations (Phase 3).
+  realism_guard:
+    max_simultaneous_extremes: 1   # blur + noise + resize cannot all be maxed
+    reject_uniform_ops: true
+    min_laplacian_after: 8.0       # keep some structure, avoid mush
+
+models:
+  A_unet:
+    arch: residual_unet
+    base_width: 32
+    depth: 4
+    norm: group
+    dropout: 0.0
+  B_swinir:
+    arch: swinir
+    scale: 1
+    embed_dim: 96
+    depths: [6, 6, 6, 6]
+    heads: [6, 6, 6, 6]
+    window_size: 8
+    pretrained: true               # downloads only after explicit approval
+
+train:
+  batch_size: 8             # overridden by hardware profile
+  num_workers: 4            # overridden by hardware profile
+  amp: true                 # overridden by hardware profile
+  epochs: 30
+  iters_per_epoch: 1000
+  max_hours_per_run: 8.0    # stay well below the 12 h Kaggle session limit
+  lr: 1.0e-4
+  weight_decay: 0.0001
+  warmup_iters: 1000
+  cosine_min_lr: 1.0e-6
+  grad_clip: 1.0
+  ema_decay: 0.999
+  early_stop_patience: 6    # validations without improvement
+  val_every_steps: 1000
+  ckpt_every_steps: 500
+  keep_last_steps: 3
+  resume: true
+  perceptual:
+    enabled: false          # optional VGG loss, needs approval to download
+    weight: 0.05
+  log_every_steps: 50
+
+eval:
+  metrics: [psnr, ssim, lpips]
+  lpips_net: alex           # alex | vgg (vgg weights need approval)
+  per_tier: true
+  crop_border: 4
+  baselines:
+    - degraded_input
+    - classical_nlm_unsharp
+  bicubic_only_if_downscaled: true
+  real_no_reference: [niqe, brisque, musiq]   # supplementary only
+
+inference:
+  tile_size: 512
+  tile_overlap: 64
+  fp16: true
+  tta: none                 # none | rot90 | rot90_flip
+  batch_tiles: 1
