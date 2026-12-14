@@ -103,7 +103,9 @@ def publish_code(folder: Path, message: str) -> None:
     wait_ready()
 
 
-def stage_kernel(model: str, hours: float, per_category: int, eval_limit: int, slug: str, pool: str) -> Path:
+def stage_kernel(
+    model: str, hours: float, per_category: int, eval_limit: int, slug: str, pool: str, kernel_type: str = "script"
+) -> Path:
     folder = BUILD / f"kernel_{slug}"
     folder.mkdir(parents=True, exist_ok=True)
     source = (ROOT / "kaggle" / "run_experiment.py").read_text(encoding="utf-8")
@@ -119,14 +121,42 @@ def stage_kernel(model: str, hours: float, per_category: int, eval_limit: int, s
     index = source.rfind(marker)
     if index < 0:
         raise SystemExit("run_experiment.py has no __main__ block")
-    (folder / "kernel.py").write_text(source[:index] + injected + source[index:], encoding="utf-8")
+    body = source[:index] + injected
+
+    if kernel_type == "notebook":
+        code_file = f"{slug}.ipynb"
+        cell_source = [line + "\n" for line in (body + 'print("exit code", main())').split("\n")]
+        cell_source[-1] = cell_source[-1].rstrip("\n")
+        notebook = {
+            "cells": [
+                {
+                    "cell_type": "code",
+                    "execution_count": None,
+                    "id": "runner",
+                    "metadata": {},
+                    "outputs": [],
+                    "source": cell_source,
+                }
+            ],
+            "metadata": {
+                "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+                "language_info": {"name": "python", "version": "3.13"},
+            },
+            "nbformat": 4,
+            "nbformat_minor": 5,
+        }
+        (folder / code_file).write_text(json.dumps(notebook, indent=1), encoding="utf-8")
+    else:
+        code_file = "kernel.py"
+        (folder / code_file).write_text(source[:index] + injected + source[index:], encoding="utf-8")
 
     metadata = {
         "id": f"aymencharafedn/{slug}",
-        "title": f"ednupscale train {model}",
-        "code_file": "kernel.py",
+        "title": f"ednupscale train {model}"
+        + (" nb" if kernel_type == "notebook" else ""),
+        "code_file": code_file,
         "language": "python",
-        "kernel_type": "script",
+        "kernel_type": kernel_type,
         "is_private": True,
         "enable_gpu": True,
         "enable_internet": True,
@@ -147,12 +177,16 @@ def main() -> int:
     parser.add_argument("--per-category", type=int, default=375)
     parser.add_argument("--eval-limit", type=int, default=100)
     parser.add_argument("--slug", default=None)
+    parser.add_argument("--kernel-type", default="script", choices=["script", "notebook"])
     parser.add_argument("--message", default=None)
     parser.add_argument("--dry-run", action="store_true", help="stage locally, do not upload")
     parser.add_argument("--no-code", action="store_true", help="reuse the current code dataset version")
     args = parser.parse_args()
 
-    slug = args.slug or ("ednupscale-train-a-unet" if args.model == "A_unet" else "ednupscale-train-b-swinir")
+    slug = args.slug or (
+        ("ednupscale-train-a-unet" if args.model == "A_unet" else "ednupscale-train-b-swinir")
+        + ("-nb" if args.kernel_type == "notebook" else "")
+    )
     if args.no_code:
         code_folder = BUILD / "code_dataset"
         if not (code_folder / "dataset-metadata.json").is_file():
@@ -162,14 +196,16 @@ def main() -> int:
         code_folder = stage_code()
     if args.dry_run:
         kernel_folder = stage_kernel(
-            args.model, args.hours, args.per_category, args.eval_limit, slug, args.pool
+            args.model, args.hours, args.per_category, args.eval_limit, slug, args.pool, args.kernel_type
         )
         print(f"dry run: code at {code_folder}, kernel at {kernel_folder}")
         return 0
     if not args.no_code:
         publish_code(code_folder, args.message or f"code update for {slug}")
 
-    kernel_folder = stage_kernel(args.model, args.hours, args.per_category, args.eval_limit, slug, args.pool)
+    kernel_folder = stage_kernel(
+        args.model, args.hours, args.per_category, args.eval_limit, slug, args.pool, args.kernel_type
+    )
     result = kaggle(["kernels", "push", "-p", str(kernel_folder), "-t", str(int(args.hours * 3600 + 3600))])
     if result.returncode != 0:
         return result.returncode

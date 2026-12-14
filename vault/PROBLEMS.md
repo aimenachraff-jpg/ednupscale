@@ -57,3 +57,14 @@ Pushing id `.../ednupscale-train-a` with title "ednupscale train A_unet" made
 Kaggle create `ednupscale-train-a-unet` (title wins). Fix: the default slug now
 matches the title. The CLI also has no cancel command and the account allows 2
 concurrent GPU sessions, so a fix can only be pushed when a slot frees.
+
+## P009 — Script kernel started before `/kaggle/input` was populated
+
+Both training kernels (A v3, B v1) failed **2.3 s** after start with
+`FileNotFoundError: code dataset missing at /kaggle/input/ednupscale-code`,
+while `kaggle kernels pull -m` showed both datasets attached and the dataset was
+`ready`. Script kernels start before the dataset mount is visible. Fix: the
+runner now polls `/kaggle/input` for up to 5 minutes, searches any mounted folder
+(or zip) containing `src/data/select.py`, and logs the directory listing on every
+failed attempt so a real mount problem is diagnosable from `run.log`. A notebook
+kernel variant is staged as a fallback (`--kernel-type notebook`).
