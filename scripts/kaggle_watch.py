@@ -75,6 +75,7 @@ def main() -> int:
     parser.add_argument("--poll", type=int, default=120)
     parser.add_argument("--max-hours", type=float, default=11.0)
     parser.add_argument("--watch-phase0", action="store_true", help="also fetch the hardware probe")
+    parser.add_argument("--no-push", action="store_true", help="watch an already-pushed kernel")
     args = parser.parse_args()
 
     slug = args.slug or ("ednupscale-train-a-unet" if args.model == "A_unet" else "ednupscale-train-b-swinir")
@@ -82,7 +83,7 @@ def main() -> int:
     deadline = time.time() + args.max_hours * 3600
     stamped: dict[str, str] = {}
 
-    pushed = False
+    pushed = bool(args.no_push)
     while not pushed and time.time() < deadline:
         statuses = {slug: status(slug)}
         if args.watch_phase0:
