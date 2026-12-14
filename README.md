@@ -41,10 +41,10 @@ metadata and small result images are committed.
 | | Local (this machine) | Kaggle |
 | --- | --- | --- |
 | Purpose | edit code, unit tests, docs | data, training, evaluation |
-| Installs | none | preinstalled stack + optional extras |
+| Installs | light CPU packages only, never data | preinstalled stack + optional extras |
 | Data | none | downloaded here only |
 
-Local checks (no install, no download):
+Local checks (no dataset, no weights):
 
 ```bash
 python -m pytest tests -q

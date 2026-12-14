@@ -16,7 +16,7 @@ Dernière mise à jour : 14 décembre 2026.
 
 **ÉTAT** : Phase 0 terminée, en attente d'approbation. Dépôt privé `aimenachraff-jpg/ednupscale`, branche `main`. Tests locaux 19/19, sanity PASS.
 
-**DÉCISIONS** : calcul uniquement sur Kaggle ; rien installé ni téléchargé en local ; profil `gpu_16_24gb` provisoire ; dégradations du second ordre ; perte L1 ; sélection du checkpoint par PSNR de validation.
+**DÉCISIONS** : calcul uniquement sur Kaggle ; aucun dataset ni poids téléchargé en local (paquets CPU légers autorisés, D016) ; profil `gpu_16_24gb` provisoire ; dégradations du second ordre ; perte L1 ; sélection du checkpoint par PSNR de validation.
 
 **OUVERT** : sortie matérielle Kaggle (GPU, VRAM, RAM, disque) non fournie ; profil à confirmer ; approbation pour la Phase 1.
 

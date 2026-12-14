@@ -12,7 +12,7 @@ Related: [[PROJECT]] · [[PHASES]] · [[HARDWARE]]
 | ID | Date | Decision | Reason |
 | --- | --- | --- | --- |
 | D001 | 2026-12-14 | All training and data work runs on Kaggle only. | No local GPU; 12 h sessions and weekly quota are the real constraint. |
-| D002 | 2026-12-14 | Nothing is installed or downloaded on the local machine. | User requirement; local Python only parses files and runs unit tests. |
+| D002 | 2026-12-14 | Nothing heavy is installed or downloaded locally *(amended by D016)*. | User requirement; local Python only parses files and runs unit tests. |
 | D003 | 2026-12-14 | Repo is **private** on GitHub. | Unpublished work, dataset metadata and result images. |
 | D004 | 2026-12-14 | Vault lives **inside** the repo, mirrored into the brain. | Notes travel with the code and are versioned with each phase. |
 | D005 | 2026-12-14 | Degradation is second-order (chain applied twice, different parameters). | Closer to real multi-stage pipelines (capture → edit → messaging app). |
@@ -26,3 +26,4 @@ Related: [[PROJECT]] · [[PHASES]] · [[HARDWARE]]
 | D013 | 2026-12-14 | `configs/config.yaml` is the single source of truth; hardware profiles override only 4 runtime keys. | Fair comparison: only patch/batch/AMP/workers change with the GPU. |
 | D014 | 2026-12-14 | No dataset images or checkpoints are committed; `metadata.csv` and splits are. | Small files come back to the local repo, heavy files stay on Kaggle. |
 | D015 | 2026-12-14 | Image count target ~3000 (375 per category × 8 categories). | Enough diversity for from-scratch training without blowing the 20 GB cap. |
+| D016 | 2026-12-14 | Amend D002: light CPU-only code packages may be installed locally; datasets, image corpora, pretrained weights and CUDA builds stay Kaggle-only. | The network quota is the real limit — images and weights are heavy, a small CPU wheel is not. |

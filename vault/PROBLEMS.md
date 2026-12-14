@@ -12,7 +12,7 @@ Errors actually hit, with the fix. Related: [[PROJECT]] · [[PHASES]]
 
 `graphify` is not on PATH on this Windows machine. Not fatal: the Graphify **MCP
 server** is available in the OpenCode session and is the intended interface.
-Nothing was installed locally (see D002). Repo not indexed yet; index it through
+No dataset or weight was downloaded locally (see D016). Repo not indexed yet; index it through
 the MCP after the first push.
 
 ## P002 — Kaggle cannot clone a private repo anonymously
