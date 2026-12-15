@@ -173,31 +173,48 @@ def stage_hardware(log: Tee) -> None:
 
 
 def prepare_paths(log: Tee) -> None:
-    """Make sure the small writable files have a home that actually exists.
+    """Pick a writable data root for splits + metadata.
 
-    Measured on Kaggle (2026-12-15): `/kaggle/temp` reports 0 GiB and is not
-    usable, so splits and metadata live under `/kaggle/working` (a couple of MB,
-    and useful in the downloaded output).
+    Measured 2026-12-15: `/kaggle/temp` reports 0 GiB, `/kaggle/working` is
+    capped at ~19.5 GiB and is collected as output. `/tmp` sits on the root
+    filesystem, so the copied image pool can live there for free.
     """
-    root = Path("/kaggle/working/ednupscale/data")
-    root.mkdir(parents=True, exist_ok=True)
-    probe = root / ".write_test"
-    probe.write_text("ok", encoding="utf-8")
-    probe.unlink()
-    os.environ.setdefault("EDN_DATA_ROOT", str(root))
-    os.environ.setdefault("EDN_METADATA_CSV", str(root / "metadata.csv"))
-    os.environ.setdefault("EDN_SPLITS_DIR", str(root / "splits"))
-    log(f"data root: {root} (writable)")
+    for root in (Path("/tmp/ednupscale/data"), Path("/kaggle/working/ednupscale/data")):
+        try:
+            root.mkdir(parents=True, exist_ok=True)
+            probe = root / ".write_test"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink()
+        except OSError as exc:
+            log(f"data root {root} not writable ({exc})")
+            continue
+        os.environ.setdefault("EDN_DATA_ROOT", str(root))
+        os.environ.setdefault("EDN_METADATA_CSV", str(root / "metadata.csv"))
+        os.environ.setdefault("EDN_SPLITS_DIR", str(root / "splits"))
+        log(f"data root: {root} (writable)")
+        return
+    raise RuntimeError("no writable data root")
+
+
+def _config_value(dotted: str, default):
+    try:
+        sys.path.insert(0, str(REPO))
+        from src.utils.config import get, load_config
+
+        return get(load_config(), dotted)
+    except Exception:  # noqa: BLE001
+        return default
 
 
 def stage_data(log: Tee) -> Path:
-    """Prepare splits and (in `all` mode) point the whole config at the mount.
+    """Prepare the corpus, then the split.
 
-    pool=all   : train straight off the read-only mirror, no copy, no disk cost.
-                 Only the validation names are decoded, to write provenance.
-    pool=per_category : copy a filtered subset into the writable data dir first.
+    pool=local (default) : copy a filtered subset into the writable data root at
+                          2x INTER_AREA + JPEG q92. Local reads keep the GPU fed;
+                          reading 110k random files off the mount stalled a run.
+    pool=all             : no copy, train straight off the read-only mount.
     """
-    pool = os.environ.get("EDN_POOL", "all")
+    pool = os.environ.get("EDN_POOL", "local")
     root = find_images_root(log)
     if pool == "all":
         os.environ["EDN_CLEAN_DIR"] = str(root)
@@ -205,9 +222,11 @@ def stage_data(log: Tee) -> Path:
         run([PY, "-m", "src.data.split", "--clean-dir", str(root)], log)
         run([PY, "-m", "src.data.select", "--attach", str(root)], log)
     else:
-        log(f"pool=per_category: copying a filtered subset from {root}")
-        run([PY, "-m", "src.data.select", "--source", str(root),
-             "--per-category", str(os.environ.get("EDN_PER_CATEGORY", "375"))], log)
+        per_category = int(
+            os.environ.get("EDN_PER_CATEGORY", "0") or 0
+        ) or int(_config_value("data.local_pool_per_category", 1500))
+        log(f"pool=local: copying {per_category}/category from {root}")
+        run([PY, "-m", "src.data.select", "--source", str(root), "--per-category", str(per_category)], log)
         run([PY, "-m", "src.data.split"], log)
     return root
 

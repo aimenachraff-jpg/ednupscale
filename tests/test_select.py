@@ -88,6 +88,31 @@ def test_select_is_reproducible(mirror: Path, tmp_path: Path) -> None:
     assert first["per_category"] == second["per_category"]
 
 
+def test_local_pool_downscales_and_records_real_size(mirror: Path, tmp_path: Path) -> None:
+    target = tmp_path / "local"
+    summary = select(mirror, target, 2, 7, 64, 1.0, -1, downscale=2, quality=90)
+    assert summary["downscale"] == 2
+    image = cv2.imread(str(next(target.glob("*.jpg"))))
+    assert max(image.shape[:2]) <= 48  # 96 px source at 2x
+    with (tmp_path / "metadata.csv").open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert int(rows[0]["width_final"]) == image.shape[1]
+    assert int(rows[0]["width_orig"]) == 96
+
+
+def test_fast_pool_copies_without_decoding(mirror: Path, tmp_path: Path) -> None:
+    target = tmp_path / "fast"
+    summary = select(mirror, target, 3, 7, 64, 999.0, 0, fast=True)
+    assert summary["fast"] is True
+    assert summary["kept"] == 9  # 3 categories x 3 available, blur filter skipped
+    assert len(list(target.glob("*.jpg"))) == summary["kept"]
+    # unchanged bytes, and the blur filter is skipped on purpose
+    with (tmp_path / "metadata.csv").open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert all(int(row["width_orig"]) == 96 for row in rows)
+    assert all(row["laplacian_var"] == "" for row in rows)
+
+
 def test_attach_writes_metadata_without_copying(mirror: Path, tmp_path: Path) -> None:
     from src.data.select import attach
 

@@ -17,18 +17,17 @@ project:
   deterministic: false      # true = slower, bit-reproducible on the same GPU
 
 paths:
-  # Code is copied here from the private code dataset; checkpoints, logs and the
-  # small data files (splits, metadata) go to /kaggle/working too, because the
-  # measured environment has no usable /kaggle/temp (0 GiB free).
-  # The image corpus itself stays on the read-only mount: nothing large is ever
-  # written to the working directory.
+  # Code is copied here from the private code dataset. Everything writable that
+  # is not part of the deliverable lives under /tmp (root filesystem, not
+  # collected as kernel output): the measured Kaggle box has no usable
+  # /kaggle/temp, and /kaggle/working is capped and downloaded.
   repo_root: /kaggle/working/ednupscale
   working_dir: /kaggle/working
-  temp_dir: /kaggle/working/tmp
-  data_root: /kaggle/working/ednupscale/data
-  clean_dir: /kaggle/working/ednupscale/data/clean
-  metadata_csv: /kaggle/working/ednupscale/data/metadata.csv
-  splits_dir: /kaggle/working/ednupscale/data/splits
+  temp_dir: /tmp/ednupscale
+  data_root: /tmp/ednupscale/data
+  clean_dir: /tmp/ednupscale/data/clean
+  metadata_csv: /tmp/ednupscale/data/metadata.csv
+  splits_dir: /tmp/ednupscale/data/splits
   real_test_dir: /kaggle/input/ednupscale-real-photos
   checkpoint_dir: /kaggle/working/ednupscale/checkpoints
   output_dir: /kaggle/working/ednupscale/outputs
@@ -80,9 +79,13 @@ data:
   # The official API collector stays as a fallback when a key is available.
   source: kaggle_mirror
   mirror: innominate817/pexels-110k-768p-min-jpg
-  pool: all                 # all = train straight off the mount | per_category = filtered copy
-  max_train_images: 0       # 0 = no cap (pool: all only)
-  val_count: 300            # fixed validation size for pool: all
+  pool: local               # local = copy a fast subset to /tmp | all = read the mount | per_category
+  max_train_images: 0       # 0 = no cap (pool: all / local)
+  val_count: 300            # fixed validation size for pool: all / local
+  local_pool_per_category: 1500   # 8 categories -> ~12k images (originals, ~5 GB in /tmp)
+  local_downscale: 1        # 1 = copy original bytes (no re-encode); 2 = INTER_AREA downscale
+  local_quality: 92
+  local_fast: true          # header-only dims + byte copy: minutes instead of an hour of decoding
   min_short_side: 512      # mirror is 768p min; selector keeps a margin
   target_downscale: 2       # INTER_AREA downscale removes old compression
   blur_laplacian_threshold: 60.0
@@ -204,6 +207,8 @@ train:
   ckpt_every_steps: 500
   keep_last_steps: 3
   resume: true
+  heartbeat_steps: 10       # log every step for the first N steps (watch data loading)
+  stall_minutes: 20         # hard exit if a step makes no progress for this long
   perceptual:
     enabled: false          # optional VGG loss, needs approval to download
     weight: 0.05

@@ -14,6 +14,8 @@ import argparse
 import copy
 import csv
 import math
+import os
+import threading
 import time
 from pathlib import Path
 
@@ -31,6 +33,26 @@ from src.utils.config import apply_path_root, apply_profile, get, load_config
 from src.utils.seed import set_seed, worker_init_fn
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_PROGRESS = [time.time()]
+
+
+def start_watchdog(stall_minutes: float) -> None:
+    """Abort the process if no training step completes for a long time.
+
+    A hung read on Kaggle's dataset filesystem must not burn a 12 h session:
+    exiting writes the log and lets the kernel finish with a clear error.
+    """
+    limit = max(60.0, float(stall_minutes) * 60.0)
+
+    def loop() -> None:
+        while True:
+            time.sleep(30)
+            idle = time.time() - _PROGRESS[0]
+            if idle > limit:
+                print(f"WATCHDOG: no progress for {idle / 60:.1f} min; aborting run", flush=True)
+                os._exit(3)
+
+    threading.Thread(target=loop, daemon=True).start()
 
 
 class ModelEMA:
@@ -127,7 +149,7 @@ def build_loaders(cfg: dict, train_paths: list[Path], val_paths: list[Path]) -> 
         pin_memory=pin,
         drop_last=len(train_dataset) >= int(get(cfg, "train.batch_size")),
         worker_init_fn=worker_init_fn,
-        persistent_workers=workers > 0,
+        persistent_workers=False,
     )
     val_loader = DataLoader(val_dataset, batch_size=1, shuffle=False, num_workers=0)
     return train_loader, val_loader
@@ -221,20 +243,37 @@ def train(cfg: dict, model_name: str, device: torch.device) -> None:
         [Path(get(cfg, "paths.clean_dir")) / name for name in read_list(Path(get(cfg, "paths.splits_dir")) / "train.txt")],
         [Path(get(cfg, "paths.clean_dir")) / name for name in read_list(Path(get(cfg, "paths.splits_dir")) / "val.txt")],
     )
+    start_watchdog(float(train_cfg.get("stall_minutes", 20)))
+
+    # Preflight: touch a few real samples before the GPU starts. A stalled or
+    # pathologically slow data path must fail here (or trip the watchdog), never
+    # silently sit for hours.
+    preflight = time.time()
+    for _ in range(5):
+        train_loader.dataset[int(np.random.randint(len(train_loader.dataset)))]
+        _PROGRESS[0] = time.time()
+    print(f"preflight: 5 samples in {time.time() - preflight:.1f}s", flush=True)
     val_batch = next(iter(val_loader))
+    _PROGRESS[0] = time.time()
 
     started = time.time()
     iterator = iter(train_loader)
     model.train()
+    heartbeat = int(train_cfg.get("heartbeat_steps", 10))
+    print(f"data: {len(train_loader.dataset)} train images, {len(val_loader.dataset)} val images, "
+          f"batch {train_cfg['batch_size']}, workers {train_cfg['num_workers']}", flush=True)
 
     for epoch in range(start_epoch, int(train_cfg["epochs"])):
         for _ in range(int(train_cfg["iters_per_epoch"])):
             step += 1
+            wait_started = time.time()
             try:
                 batch = next(iterator)
             except StopIteration:
                 iterator = iter(train_loader)
                 batch = next(iterator)
+            batch_wait = time.time() - wait_started
+            _PROGRESS[0] = time.time()
             degraded = batch["degraded"].to(device, non_blocking=True)
             clean = batch["clean"].to(device, non_blocking=True)
 
@@ -250,6 +289,10 @@ def train(cfg: dict, model_name: str, device: torch.device) -> None:
             scaler.update()
             scheduler.step()
             ema.update(model)
+
+            if step <= heartbeat:
+                print(f"step {step:6d}  loss {loss.item():.4f}  data {batch_wait:5.2f}s  "
+                      f"total {time.time() - wait_started:5.2f}s", flush=True)
 
             if step % int(train_cfg["log_every_steps"]) == 0:
                 elapsed = (time.time() - started) / 60.0

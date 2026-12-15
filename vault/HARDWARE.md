@@ -29,9 +29,11 @@ an assumption. Related: [[PROJECT]] · [[PHASES]] · [[EXPERIMENTS]] · [[DECISI
 
 - **One T4 is used.** The training loop is single-GPU; DDP is not implemented, so
   the second T4 idles. Recorded as an open risk, not a surprise.
-- **No `/kaggle/temp`.** All writable paths point under `/kaggle/working`
-  (splits + metadata are ~2 MB; the corpus stays on the read-only mount). The
-  runner also probes writability before doing anything else.
+- **No `/kaggle/temp`.** The data root is `/tmp/ednupscale/data` (root
+  filesystem, not collected); checkpoints/reports stay in `/kaggle/working`.
+- **Dataset mount random reads stalled a 12 h run** (v5 printed nothing after
+  `device: cuda`). Training now reads a local copy, with a preflight and a stall
+  watchdog → [[PROBLEMS]] P010.
 - **4 logical CPUs** → `num_workers: 3` (one core left for the main process) and
   one OpenCV thread per worker.
 - **AMP on**: T4 is fp16-strong; `torch.amp.GradScaler` used (torch 2.11

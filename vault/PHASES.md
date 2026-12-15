@@ -11,13 +11,13 @@ Related: [[PROJECT]] · [[DECISIONS]] · [[EXPERIMENTS]]
 
 | Phase | Scope | Status | Evidence |
 | --- | --- | --- | --- |
-| 0 | Repo, config, vault, Kaggle hardware cell | done | tests pass, sanity PASS, pushed |
-| 1 | Corpus selection, provenance CSV | selector + attach mode built; kernel queued | `tests/test_select.py`, local mount simulation |
-| 2 | 300-image val split, disjoint | done | split tests, deterministic + disjoint, local mount run |
-| 3 | Second-order degradation + realism grid | done | op/pipeline tests, grid builder |
-| 4 | Dataset/DataLoader | done | shape/range/alignment + val determinism tests |
-| 5 | Experiments A and B | implemented; real run queued | 2-step local run off a fake mount, see [[EXPERIMENTS]] |
-| 6 | Evaluation, baselines, real photos | implemented; local integration run | eval JSON/CSV/grids produced on the fake mount |
+| 0 | Repo, config, vault, Kaggle hardware cell | done | measured T4×2 report → [[HARDWARE]] |
+| 1 | Corpus selection, provenance CSV | code done, run pending | mount listing 109,971 images; local ~12k pool |
+| 2 | 300-image val split, disjoint | done on Kaggle | `train.txt` 109,671 / `val.txt` 300 written |
+| 3 | Second-order degradation + realism grid | done | grid written on Kaggle (2048×512) |
+| 4 | Dataset/DataLoader | done | shape/range/determinism tests; preflight on Kaggle |
+| 5 | Experiments A and B | blocked on a data-path fix | v5 hung 11 h (see [[PROBLEMS]] P010), rerun queued |
+| 6 | Evaluation, baselines, real photos | implemented, not yet run on real data | eval JSON/CSV/grids verified on mock data |
 | 7 | Tiled CLI inference | implemented, smoke tested | `enhance.py` ran on a smoke checkpoint |
 | 8 | Optional extras | not implemented | deliberately skipped |
 
@@ -25,14 +25,15 @@ Related: [[PROJECT]] · [[DECISIONS]] · [[EXPERIMENTS]]
 
 | Command | Result |
 | --- | --- |
-| `python -m pytest tests` | 76 passed |
+| `python -m pytest tests` | 78 passed |
 | `python scripts/sanity_phase0.py` | PASS (config, layout, vault links, secrets, size) |
-| mount integration: `split` + `select --attach` + 2-step train + eval + benchmark | ran end to end off a fake mount (24 photos), artefacts written |
+| Kaggle data stage (v5) | 109,971 images listed, train 109,671 / val 300, 300 metadata rows, grid 2048×512 |
+| Kaggle training (v5) | **hung**, no output after `device: cuda`, killed at 12 h → [[PROBLEMS]] P010 |
+| local pool + 3-step run (mock mount) | preflight + heartbeat + watchdog work, 0.3 s/step after warm-up |
 | `python -m src.train.run --model A_unet --smoke` | loss 0.316 → 0.161, val PSNR 13.31 dB |
 | `python -m src.metrics.evaluate --model A_unet --smoke --limit 4 --no-lpips` | JSON/CSV + grids written |
-| `python enhance.py --input ... --ckpt outputs/smoke/.../best.pt` | image restored, saved |
 
-Smoke and integration numbers are **not** results: tiny generated/mock images, CPU.
+Smoke and mock numbers are **not** results.
 
 ## Pending
 

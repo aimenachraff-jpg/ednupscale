@@ -31,32 +31,34 @@ benchmark is a separate, attributed release — see [[PUBLISHING]]).
 ## Selection (`src/data/select.py`)
 
 - deterministic: seed `project.seed: 1337`, same source + seed → same list
-- target: 375 images × 8 categories = ~3000
+- default `data.pool: local`: 1500 images × 8 categories ≈ **12k**, copied to
+  `/tmp/ednupscale/data/clean` as the **original JPEG bytes** (no decode, no
+  re-encode) after a header-only dimension check; ~5 GB, a few minutes
 - category is **inferred from filename tags** (the mirror has no category field):
   whole-tag matching, first match wins, order text_signs → food → night →
   portrait → landscape → urban → indoor → texture; unmatched → `other`, used to
   fill a short category
-- filters: short side ≥ 512 px, Laplacian variance ≥ 60, pHash Hamming ≤ 6 vs
-  everything already kept
-- images are copied as the **original JPEG bytes**: no re-encoding, no extra
-  compression before training
-- dry-run evidence: `tests/test_select.py` (5 tests) on synthetic mirror images
+- `pool: all` is still available but skipped the quality filters and reads the
+  110k files off the mount at training time — that path stalled a 12 h session
+  (see [[PROBLEMS]] P010)
+- `pool: per_category` = the same copy with full filters (Laplacian + pHash) and
+  optional 2× INTER_AREA downscale
 
 ## Counts — pending the Kaggle run
 
-Filled from `selection.json` after the first kernel run. `—` means not measured.
+Filled from `selection.json` after the next kernel run. `—` means not measured.
 
 | Category | Target | Kept |
 | --- | --- | --- |
-| portrait | 375 | — |
-| landscape | 375 | — |
-| urban | 375 | — |
-| indoor | 375 | — |
-| night | 375 | — |
-| text_signs | 375 | — |
-| food | 375 | — |
-| texture | 375 | — |
-| **total kept** | 3000 | — |
+| portrait | 1500 | — |
+| landscape | 1500 | — |
+| urban | 1500 | — |
+| indoor | 1500 | — |
+| night | 1500 | — |
+| text_signs | 1500 | — |
+| food | 1500 | — |
+| texture | 1500 | — |
+| **total kept** | 12000 | — |
 
 ## metadata.csv columns
 
@@ -65,9 +67,9 @@ width_final, height_final, short_side_orig, laplacian_var, phash, status, notes`
 
 ## Splits
 
-90/10 by image, before any degradation, seed `data.split_seed: 2024`.
-`data/splits/train.txt` and `val.txt` are committed once the run produces them.
-Expected: ~2700 train / ~300 val.
+`data.val_count: 300` fixed validation images, deterministic seed
+`data.split_seed: 2024`; the rest (~11.7k) trains. `data/splits/train.txt` and
+`val.txt` are copied into the kernel output and committed once measured.
 
 ## What the model actually sees
 

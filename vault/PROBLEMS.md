@@ -68,3 +68,20 @@ runner now polls `/kaggle/input` for up to 5 minutes, searches any mounted folde
 (or zip) containing `src/data/select.py`, and logs the directory listing on every
 failed attempt so a real mount problem is diagnosable from `run.log`. A notebook
 kernel variant is staged as a fallback (`--kernel-type notebook`).
+
+## P010 — Training hung for 11 h on random reads from the dataset mount
+
+Run v5 prepared everything correctly (`109,971 images, train 109,671, val 300`,
+grid written, 300 metadata rows), printed `model: A_unet ... device: cuda`, then
+produced **no output at all** until Kaggle killed the session at the 12 h limit
+(`CANCEL_ACKNOWLEDGED`). The only new thing on the path was the training loader
+reading random files straight off the read-only dataset mount. Fixes:
+
+- default `data.pool: local`: copy a deterministic ~12k-image subset to `/tmp`
+  (root filesystem, not collected) with header-only dimension checks and a byte
+  copy — no decode, no re-encode, minutes instead of an hour;
+- `/tmp` chosen because the measured box has no usable `/kaggle/temp`;
+- `heartbeat_steps`: log every step for the first 10 steps, with the data wait;
+- `stall_minutes: 20` watchdog thread that aborts the process if no step
+  completes, so a hung read costs minutes and still writes the log;
+- preflight of 5 real samples before the first optimizer step.

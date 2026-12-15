@@ -130,6 +130,14 @@ def pick(files: list[Path], per_category: int, seed: int) -> list[Path]:
     return sorted(chosen)
 
 
+def image_size(path: Path) -> tuple[int, int]:
+    """(width, height) from the JPEG/PNG header, without decoding pixels."""
+    from PIL import Image
+
+    with Image.open(path) as handle:
+        return handle.size
+
+
 def select(
     source: Path,
     target_dir: Path,
@@ -138,6 +146,9 @@ def select(
     min_short_side: int,
     lap_min: float,
     hash_max: int,
+    downscale: int = 1,
+    quality: int = 92,
+    fast: bool = False,
 ) -> dict:
     started = time.time()
     files = scan(source)
@@ -153,6 +164,49 @@ def select(
     per_cat: dict[str, int] = defaultdict(int)
 
     for index, path in enumerate(candidates, 1):
+        if fast:
+            # Header-only dimensions and straight byte copy: no pixel decode, so a
+            # 12k-image local pool is minutes instead of an hour. Quality filters
+            # are skipped (the mirror is curated at 768p min).
+            try:
+                width, height = image_size(path)
+            except Exception:  # noqa: BLE001
+                rejected += 1
+                continue
+            if min(height, width) < min_short_side:
+                rejected += 1
+                continue
+            name = path.name
+            if name in seen_names:
+                name = f"{path.stem}_{index:04d}{path.suffix.lower()}"
+            seen_names.add(name)
+            shutil.copyfile(path, target_dir / name)
+            row_id = photo_id(path.name)
+            meta = attributes.get(row_id, {})
+            rows.append(
+                {
+                    "image_id": f"pexels_{row_id}",
+                    "source": SOURCE,
+                    "source_url": meta.get("url") or f"https://www.pexels.com/photo/{row_id}/",
+                    "author": meta.get("photographer") or meta.get("author") or "",
+                    "license": LICENSE,
+                    "category": category_of(path.name),
+                    "width_orig": width,
+                    "height_orig": height,
+                    "width_final": width,
+                    "height_final": height,
+                    "short_side_orig": min(height, width),
+                    "laplacian_var": "",
+                    "phash": "",
+                    "status": "kept",
+                    "notes": name,
+                }
+            )
+            per_cat[category_of(path.name)] += 1
+            if index % 2000 == 0:
+                print(f"  copied {index}/{len(candidates)}  kept {len(rows)}  rejected {rejected}")
+            continue
+
         image = cv2.imread(str(path), cv2.IMREAD_COLOR)
         if image is None:
             rejected += 1
@@ -181,8 +235,18 @@ def select(
         meta = attributes.get(row_id, {})
         category = category_of(path.name)
 
-        if image.nbytes + path.stat().st_size > 0:
+        if downscale and int(downscale) > 1:
+            small = cv2.resize(
+                image,
+                (max(1, width // int(downscale)), max(1, height // int(downscale))),
+                interpolation=cv2.INTER_AREA,
+            )
+            target_name = f"{Path(name).stem}.jpg"
+            cv2.imwrite(str(target_dir / target_name), small, [cv2.IMWRITE_JPEG_QUALITY, int(quality)])
+            width_final, height_final = small.shape[1], small.shape[0]
+        else:
             shutil.copyfile(path, target_dir / name)
+            width_final, height_final = width, height
 
         rows.append(
             {
@@ -194,18 +258,18 @@ def select(
                 "category": category,
                 "width_orig": width,
                 "height_orig": height,
-                "width_final": width,
-                "height_final": height,
+                "width_final": width_final,
+                "height_final": height_final,
                 "short_side_orig": min(height, width),
                 "laplacian_var": round(variance, 2),
                 "phash": digest,
                 "status": "kept",
-                "notes": path.name,
+                "notes": name,
             }
         )
         hashes.append(digest)
         per_cat[category] += 1
-        if index % 500 == 0:
+        if index % 200 == 0:
             print(f"  scanned {index}/{len(candidates)}  kept {len(rows)}  rejected {rejected}  dup {duplicates}")
 
     rows.sort(key=lambda row: (row["category"], row["image_id"]))
@@ -224,6 +288,9 @@ def select(
         "rejected": rejected,
         "duplicates": duplicates,
         "per_category": dict(sorted(per_cat.items())),
+        "downscale": int(downscale),
+        "quality": int(quality),
+        "fast": bool(fast),
         "seed": seed,
         "min_short_side": min_short_side,
         "seconds": round(time.time() - started, 1),
@@ -314,6 +381,9 @@ def main() -> int:
     parser.add_argument("--metadata", default=None, help="metadata.csv path")
     parser.add_argument("--target", default=None, help="clean image folder")
     parser.add_argument("--per-category", type=int, default=None)
+    parser.add_argument("--downscale", type=int, default=None, help="INTER_AREA factor when copying a local pool")
+    parser.add_argument("--quality", type=int, default=None, help="JPEG quality for the local pool")
+    parser.add_argument("--fast", action="store_true", help="header-only dims + byte copy, no pixel decode")
     parser.add_argument("--seed", type=int, default=None)
     args = parser.parse_args()
 
@@ -344,6 +414,9 @@ def main() -> int:
         min_short_side=int(get(cfg, "data.min_short_side")),
         lap_min=float(get(cfg, "data.blur_laplacian_threshold")),
         hash_max=int(get(cfg, "data.phash_hamming_threshold")),
+        downscale=int(args.downscale if args.downscale is not None else get(cfg, "data.local_downscale", 1) or 1),
+        quality=int(args.quality if args.quality is not None else get(cfg, "data.local_quality", 92) or 92),
+        fast=bool(args.fast or get(cfg, "data.local_fast", False)),
     )
     if summary["kept"] == 0:
         raise SystemExit("selection kept no images")

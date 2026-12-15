@@ -14,10 +14,10 @@ Dernière mise à jour : 14 décembre 2026.
 
 **OBJECTIF** : restauration d'image aveugle en PyTorch, supervision uniquement synthétique du second ordre, aucune paire réelle. Sortie à la même taille ; le détail perdu n'est pas récupérable, des textures plausibles peuvent être hallucinées.
 
-**ÉTAT** : phases 1–7 codées, 76 tests locaux passent, flux complet simulé en local. Matériel Kaggle **mesuré** : 2 × Tesla T4 (14,56 Gio chacune), 4 CPU logiques, 31 Gio RAM, torch 2.11/cu130, `/kaggle/temp` inutilisable (0 Gio) → toutes les écritures vont dans `/kaggle/working`, le corpus reste sur le montage. Profil retenu `gpu_15gb_t4` (batch 8, patch 256, AMP), entraînement sur **un** GPU (DDP non implémenté). Corpus = miroir Pexels 110k, `pool: all`, 300 images de validation fixes.
+**ÉTAT** : phases 1–7 codées, 78 tests locaux passent. Matériel mesuré (2 × T4 14,56 Gio, 4 CPU, torch 2.11, `/kaggle/temp` inutilisable). Le run v5 a tout préparé (109 971 images listées, split 109 671/300, grille) puis **s'est figé** après `device: cuda` : lectures aléatoires sur le montage de dataset → tué à 12 h. Correctif : `pool: local` copie ~12k originaux dans `/tmp` (octets, sans décodage), préflight de 5 échantillons, heartbeat par pas et chien de garde `stall_minutes: 20`. Profil `gpu_15gb_t4` mono-GPU.
 
-**DÉCISIONS** : calcul Kaggle uniquement (D001) ; paquets CPU légers autorisés, données/poids non (D016) ; miroir Pexels plutôt que l'API (D020) ; publication d'un benchmark public + modèle public (D021) ; code livré en dataset Kaggle privé (D022) ; chemins par env + décodage JPEG réduit (D023) ; profil `gpu_15gb_t4` mono-GPU (D024) ; pas de `/kaggle/temp` (D025) ; B sans poids SwinIR préentraînés (D017).
+**DÉCISIONS** : Kaggle uniquement (D001) ; miroir Pexels (D020, amendé D026) ; publication benchmark + modèle publics (D021) ; code en dataset Kaggle privé (D022) ; chemins par env + décodage JPEG réduit (D023) ; `gpu_15gb_t4` mono-GPU (D024) ; pas de `/kaggle/temp`, données dans `/tmp` (D025) ; pool local (D026) ; chien de garde (D027).
 
-**OUVERT** : exécution réelle A puis B ; publication du benchmark et du modèle ; DDP.
+**OUVERT** : relance A et B sur le pool local ; publication ; DDP.
 
-**PROCHAIN** : pousser le kernel A corrigé, récupérer `summary.json`/checkpoints, remplir [[EXPERIMENTS]] avec les vrais chiffres, puis B et la publication.
+**PROCHAIN** : pousser les kernels corrigés, surveiller via l'automatisation planifiée, puis remplir [[EXPERIMENTS]] avec les vrais chiffres.
