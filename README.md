@@ -70,6 +70,13 @@ your own. Python API requires `torch>=2.1`; the package also exposes the
 
 ## Results (measured, 100 validation images per tier)
 
+Model evaluation protocol: 256 px centre crops, with the degradation chain
+re-generated per crop. The published benchmark measures the **full-resolution**
+files, so its degraded-input baseline is higher — see the
+[public baseline notebook](https://www.kaggle.com/code/aymencharafedn/ednupscale-benchmark-baselines-psnr-ssim)
+(24.38 / 21.98 / 20.08 dB, SSIM .744 / .615 / .589 on easy/medium/hard). The two
+protocols are not directly comparable.
+
 | Model | Params | Steps | Train time (1 T4) | PSNR easy / med / hard | SSIM easy / med / hard |
 | --- | --- | --- | --- | --- | --- |
 | A — residual U-Net | 2.37 M | 60,000 (full schedule) | 152 min | **23.13 / 21.56 / 20.43** | .7495 / .6649 / .6300 |

@@ -96,6 +96,17 @@ Publishing notes:
   the live ones (5 existing + 5 new = 10 > 5 → "max category limit"); the fix is
   to clear the live keywords first. Remaining gaps need the web UI (cover image,
   provenance, update frequency) or a public notebook.
+- 2026-12-16 **public notebook** `ednupscale-benchmark-baselines-psnr-ssim`
+  (CPU, public, no internet) measures the degraded-input baseline on the
+  published files: PSNR **24.38 / 21.98 / 20.08**, SSIM **.744 / .615 / .589**.
+  Version 1 errored on the mount path (Kaggle now mounts at
+  `/kaggle/input/datasets/<owner>/<slug>`); version 2 discovers the folder by
+  looking for `metadata.csv` + `clean/`. Notebook run took ~18 min on CPU.
+- 2026-12-16 protocol correction: the model table (input 21.61 / 20.35 / 18.79)
+  was measured on **256 px centre crops** with the chain re-generated, so it is
+  **not** the full-resolution benchmark baseline. Dataset **version 3** publishes
+  the corrected card + dataset README with the measured full-res numbers and the
+  notebook link; the repo README and [[DATASET]] say which protocol each row is.
 - Profile badges checked 2026-12-16: `Dataset Creator Badge` and
   `API Dataset Creator Badge` present; no separate "Model Creator" badge exists
   in the profile badge list — the public model is credited on the model page

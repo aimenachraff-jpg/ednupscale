@@ -87,11 +87,17 @@ pagination skipped that folder (see [[PROBLEMS]] P012).
 ## Published benchmark (`ednupscale-benchmark`)
 
 https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark — status
-`ready`. 100 validation images × `clean` / `easy` / `medium` / `hard` = 405
-files, 67.9 MiB; `metadata.csv` (100 rows), `checksums.sha256`,
+`ready`, version 3. 100 validation images × `clean` / `easy` / `medium` / `hard`
+= 407 files, 67.9 MiB; `metadata.csv` (100 rows), `checksums.sha256`,
 `config-degradation.yaml` (exact config snapshot), `LICENSE-IMAGES.md`, `README.md`,
-`benchmark.json`. Built by `ednupscale/data/benchmark.py` on Kaggle (70 s), identical
-degradations as the evaluation.
+`benchmark.json`. Built by `ednupscale/data/benchmark.py` on Kaggle (70 s).
+
+Same source images and chain as the evaluation, but **not the same protocol**: the
+benchmark stores full-resolution tier files, while evaluation re-generates the
+chain on 256 px centre crops. Measured on the published files (public notebook
+`ednupscale-benchmark-baselines-psnr-ssim`): degraded input PSNR 24.38 / 21.98 /
+20.08 dB, SSIM .744 / .615 / .589 (easy/medium/hard). The 21.61 / 20.35 / 18.79
+input row in the model table is the 256-crop evaluation, not the full-res files.
 
 ## What the model actually sees
 

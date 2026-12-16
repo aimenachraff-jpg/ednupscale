@@ -26,21 +26,38 @@ from ednupscale.degradations.pipeline import DegradationPipeline
 from ednupscale.utils.config import DEFAULT_CONFIG_PATH, apply_profile, get, load_config
 
 TIERS = ("easy", "medium", "hard")
-README = """# ednupscale — blind restoration benchmark
+README = """# ednupscale - blind restoration benchmark
 
 Synthetic benchmark for blind image restoration (denoise, deblur, deresolve,
 deblock, colour correction) without paired real data.
 
-- `clean/` — reference images (Pexels, see `LICENSE-IMAGES.md`)
-- `easy/`, `medium/`, `hard/` — the same images after a **second-order**
+- `clean/` - reference images (Pexels, see `LICENSE-IMAGES.md`)
+- `easy/`, `medium/`, `hard/` - the same images after a **second-order**
   synthetic degradation chain (two passes, shuffled operators, final JPEG).
-- `metadata.csv` — one row per image: source URL, author, licence, category.
-- `splits/val.txt` — the image names used here.
-- `config-degradation.yaml` — the exact degradation and training config.
+- `metadata.csv` - one row per image: source URL, author, licence, category.
+- `splits/val.txt` - the image names used here.
+- `config-degradation.yaml` - the exact degradation and training config.
 
 Images are full resolution (short side >= 768 px). The degradations are
 deterministic: `seed = blake2b(name) + val_seed`, tier fixed per folder, so the
 same file always corresponds to the same clean reference.
+
+## Measured degraded-input baseline (these files, full resolution)
+
+| tier | PSNR (dB) | SSIM |
+| --- | --- | --- |
+| easy | 24.38 | 0.744 |
+| medium | 21.98 | 0.615 |
+| hard | 20.08 | 0.589 |
+
+Measured by the public notebook
+https://www.kaggle.com/code/aymencharafedn/ednupscale-benchmark-baselines-psnr-ssim
+on 100 images per tier, PSNR and SSIM (gaussian window 11x11, sigma 1.5).
+
+The project's model numbers (A_unet 23.13 / 21.56 / 20.43 dB, B_swinir 22.99 /
+21.45 / 19.91 dB) were measured on **256 px centre crops** with the chain
+re-generated, not on these full-resolution files. The two protocols are not
+directly comparable.
 
 ## Intended use
 

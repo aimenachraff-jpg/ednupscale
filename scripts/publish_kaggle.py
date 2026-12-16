@@ -48,12 +48,11 @@ A deterministic **synthetic degradation benchmark** for blind restoration
 
 100 Pexels photographs, published as a clean reference plus three severity tiers
 of a second-order degradation chain (two passes, shuffled operators, random
-severity): `clean/`, `easy/`, `medium/`, `hard/` (100 JPEG each, pixel-aligned,
-so `clean/<name>` is the ground truth for every tier of `<name>`).
+severity): `clean/`, `easy/`, `medium/`, `hard/` (100 JPEG each, pixel-aligned).
 
-Also included: `metadata.csv` (source URL, author, licence per image),
-`splits/val.txt`, `config-degradation.yaml` (exact ranges and probabilities),
-`benchmark.json`, `checksums.sha256`, `LICENSE-IMAGES.md`.
+Also included: `metadata.csv` (source URL, author, licence), `splits/val.txt`,
+`config-degradation.yaml`, `benchmark.json`, `checksums.sha256`,
+`LICENSE-IMAGES.md`.
 
 ## How it was made - Reverse Degradation Training (RDT)
 
@@ -61,14 +60,17 @@ Blur, noise, resize, JPEG (final pass, size preserved), colour, oversharpen,
 banding, vignette - each with its own probability. Deterministic per file
 (`seed = blake2b(name) + val_seed`). One model is trained to invert the chain.
 
-## Baselines (100 images per tier, PSNR / SSIM)
+## Baselines (100 images per tier)
 
-| Method | PSNR easy/medium/hard | SSIM easy/medium/hard |
-| --- | --- | --- |
-| degraded input | 21.61 / 20.35 / 18.79 | .699 / .594 / .556 |
-| NLM + unsharp | 20.95 / 20.10 / 18.65 | .687 / .605 / .570 |
-| A_unet (2.37 M) | 23.13 / 21.56 / 20.43 | .750 / .665 / .630 |
-| B_swinir (2.16 M, 32k steps) | 22.99 / 21.45 / 19.91 | .757 / .667 / .630 |
+Degraded input, measured **on these exact files at full resolution** (public
+notebook): PSNR 24.38 / 21.98 / 20.08 dB, SSIM .744 / .615 / .589
+(easy / medium / hard).
+
+The project's models were evaluated on **256 px centre crops** with the chain
+re-generated (input 21.61 / 20.35 / 18.79 dB; A_unet 23.13 / 21.56 / 20.43;
+B_swinir 22.99 / 21.45 / 19.91); not directly comparable to the full-res row.
+
+Notebook: https://www.kaggle.com/code/aymencharafedn/ednupscale-benchmark-baselines-psnr-ssim
 
 LPIPS was not measured. Report per tier; do not train on these 100 images.
 
@@ -179,7 +181,8 @@ def model_description() -> str:
             "| `a-residual-unet` | `residual_unet` (residual U-Net) | 2.37 M | 60,000 steps, 152 min, 1x Tesla T4 | 23.13 / 21.56 / 20.43 | 0.7495 / 0.6649 / 0.6300 |",
             "| `b-window-attention-unet` | `swin_lite` (Swin-inspired window-attention U-Net) | 2.16 M | 32,050 steps (6 h budget cap), 360 min, 1x Tesla T4 | 22.99 / 21.45 / 19.91 | 0.7570 / 0.6669 / 0.6297 |",
             "",
-            "Baselines measured on the same 100 validation images: degraded input 21.61 /",
+            "Baselines measured on the same 100 validation images (256 px centre",
+            "crops): degraded input 21.61 /",
             "20.35 / 18.79 dB PSNR (SSIM 0.6993 / 0.5939 / 0.5557); classical NLM + unsharp",
             "20.95 / 20.10 / 18.65 dB (SSIM 0.6869 / 0.6049 / 0.5702). LPIPS was not measured",
             "(package unavailable in that run); no perceptual metric is claimed.",
