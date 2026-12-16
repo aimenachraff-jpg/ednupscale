@@ -85,6 +85,11 @@ Publishing notes:
   Apache-2.0 `LICENSE`, console script `ednupscale`, config bundled in wheel;
   `scripts/publish_kaggle.py` cards now link the public GitHub repo and show
   `pip install "ednupscale @ git+..."` + `from ednupscale import build_model`.
+- 2026-12-16 cards: method named **Reverse Degradation Training (RDT)** in the
+  README, model card and dataset description. Dataset description rebuilt to
+  **1901 chars** after finding that Kaggle truncates longer descriptions from the
+  front (a 4170-char description was served as the last ~2085 chars, losing the
+  title). GitHub link kept in the compact version.
 - Profile badges checked 2026-12-16: `Dataset Creator Badge` and
   `API Dataset Creator Badge` present; no separate "Model Creator" badge exists
   in the profile badge list — the public model is credited on the model page
