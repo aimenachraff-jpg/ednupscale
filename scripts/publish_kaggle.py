@@ -85,6 +85,18 @@ def dataset(args: argparse.Namespace) -> int:
     return 0
 
 
+def _train_pool_size(cfg: dict) -> str:
+    """Number of clean training images the checkpoint was trained on, from its own config."""
+    data = cfg.get("data", {})
+    pool = data.get("pool", "local")
+    per_cat = int(data.get("local_pool_per_category", 1500)) if pool in ("local", "per_category") else None
+    n_cat = len(data.get("categories", []))
+    if per_cat and n_cat:
+        return f"{per_cat * n_cat:,}"
+    target = int(data.get("images_per_category_target", 0))
+    return f"{target * n_cat:,}" if target and n_cat else "Pexels"
+
+
 def model_card(model: str, state: dict, params_mb: float, eval_summary: dict | None) -> str:
     cfg = state.get("config", {})
     psnr = float(state.get("psnr", 0.0))
@@ -102,7 +114,7 @@ def model_card(model: str, state: dict, params_mb: float, eval_summary: dict | N
         "",
         "## Training",
         f"- checkpoint selected by validation PSNR: **{psnr:.2f} dB** at step {step}",
-        f"- data: 3000-image Pexels subset (Pexels License), synthetic pairs only",
+        f"- data: {_train_pool_size(cfg)}-image Pexels subset (Pexels License), synthetic pairs only",
         f"- loss L1, AdamW, cosine schedule, AMP, EMA",
         f"- source: {MIRROR_URL}",
         "",

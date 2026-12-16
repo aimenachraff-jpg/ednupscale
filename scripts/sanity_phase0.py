@@ -22,7 +22,7 @@ SECRET_PATTERNS = (
     re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 )
-SKIP_DIRS = {".git", "data", "outputs", "checkpoints", "__pycache__", ".pytest_cache"}
+SKIP_DIRS = {".git", "data", "outputs", "checkpoints", "build", "results", "__pycache__", ".pytest_cache"}
 MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -36,7 +36,7 @@ def main() -> int:
     config = load_config()
 
     profiles = sorted(config["hardware"]["profiles"])
-    ok &= check(profiles == sorted(["cpu", "gpu_4_6gb", "gpu_8_12gb", "gpu_16_24gb", "gpu_24gb_plus"]),
+    ok &= check(profiles == sorted(["cpu", "gpu_4_6gb", "gpu_8_12gb", "gpu_15gb_t4", "gpu_16_24gb", "gpu_24gb_plus"]),
                 f"config: {len(profiles)} hardware profiles")
     for name in profiles:
         resolved = apply_profile(config, name)

@@ -2,7 +2,7 @@
 tags:
   - dataset
   - ednupscale
-status: selector built, not yet executed on Kaggle
+status: measured on Kaggle; benchmark published
 ---
 
 # Dataset
@@ -33,7 +33,8 @@ benchmark is a separate, attributed release — see [[PUBLISHING]]).
 - deterministic: seed `project.seed: 1337`, same source + seed → same list
 - default `data.pool: local`: 1500 images × 8 categories ≈ **12k**, copied to
   `/tmp/ednupscale/data/clean` as the **original JPEG bytes** (no decode, no
-  re-encode) after a header-only dimension check; ~5 GB, a few minutes
+  re-encode) after a header-only dimension check; ~5 GB, **measured 1,523 s**
+  (~8 files/s off the read-only mount)
 - category is **inferred from filename tags** (the mirror has no category field):
   whole-tag matching, first match wins, order text_signs → food → night →
   portrait → landscape → urban → indoor → texture; unmatched → `other`, used to
@@ -66,7 +67,8 @@ the unmatched pool (that is where the 2225 `other` images come from).
 `attributes_df.json` was **not** found on the mount (`attributes: 0 rows`), so
 `author` is empty and `source_url` falls back to
 `https://www.pexels.com/photo/<id>/` built from the filename id. Copying 12,000
-original JPEGs off the read-only mount took 1499 s (~8 files/s).
+original JPEGs off the read-only mount took **1,523 s** (~8 files/s) in the A v7
+run (v6 measured 1,499 s).
 
 ## metadata.csv columns
 
@@ -76,8 +78,20 @@ width_final, height_final, short_side_orig, laplacian_var, phash, status, notes`
 ## Splits
 
 `data.val_count: 300` fixed validation images, deterministic seed
-`data.split_seed: 2024`; the rest (~11.7k) trains. `data/splits/train.txt` and
-`val.txt` are copied into the kernel output and committed once measured.
+`data.split_seed: 2024`; measured **11,700 train / 300 val**. The 100-image
+benchmark validation subset (`val.txt` from `benchmark/splits/`) is shipped
+inside the public benchmark dataset. The full 300-image split files live in the
+kernel's `/kaggle/working/results/`; the download is retried if the CLI's
+pagination skipped that folder (see [[PROBLEMS]] P012).
+
+## Published benchmark (`ednupscale-benchmark`)
+
+https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark — status
+`ready`. 100 validation images × `clean` / `easy` / `medium` / `hard` = 405
+files, 67.9 MiB; `metadata.csv` (100 rows), `checksums.sha256`,
+`config-degradation.yaml` (exact config snapshot), `LICENSE-IMAGES.md`, `README.md`,
+`benchmark.json`. Built by `src/data/benchmark.py` on Kaggle (70 s), identical
+degradations as the evaluation.
 
 ## What the model actually sees
 
@@ -93,7 +107,8 @@ never redistributed, no ground truth → visual comparison only.
 
 ## Disk budget
 
-Corpus is written to `/kaggle/temp` (not `/kaggle/working`), so the 1.5–2 GB of
-selected JPEGs never lands in the kernel output. Working holds checkpoints
-(~40 MB), reports and the benchmark zip (~130 MB). Measure and record real usage
-after the first run.
+The 12,000-image pool (~5 GB) lives in `/tmp/ednupscale/data` (root filesystem,
+not collected). `/kaggle/working` holds the repo copy, checkpoints (A: ~54 MB for
+both files, B: ~52 MB), reports, samples and the benchmark (~68 MiB zip).
+Downloaded per run: ~131 MB (A) / ~131 MB (B): benchmark 400 JPEGs + checkpoints
++ logs/eval JSON + grids + kernel log.

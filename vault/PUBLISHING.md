@@ -2,7 +2,7 @@
 tags:
   - publishing
   - ednupscale
-status: pipeline built, nothing published yet
+status: published
 ---
 
 # Publishing to Kaggle
@@ -53,7 +53,17 @@ python scripts/publish_kaggle.py model --model A_unet \
 
 | Artifact | State |
 | --- | --- |
-| `ednupscale-code` (private) | created, version 1 |
-| `ednupscale-train-a-unet` kernel | version 1 queued; version 2 (fixes) waiting for a free GPU session |
-| `ednupscale-benchmark` | not built yet (needs a real run) |
-| `ednupscale` model | not created yet (needs a real checkpoint) |
+| https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark | **public, `ready`** — 100 images × 4 folders (405 files, 67.9 MiB) + metadata, checksums, licence, config snapshot, README |
+| https://www.kaggle.com/models/aymencharafedn/ednupscale | **public** — PyTorch, instances `a-residual-unet` (val PSNR 21.56 dB) and `b-window-attention-unet` (21.46 dB) |
+| `ednupscale-code` (private) | created, versioned with the kernels |
+| `ednupscale-train-a-unet` kernel | v7 COMPLETE |
+| `ednupscale-train-b-swinir` kernel | v5 COMPLETE |
+
+Publishing notes:
+- The model card is generated from the checkpoint's own `config` + the eval JSON;
+  the pool size line now derives from `data.local_pool_per_category × categories`
+  (was hardcoded 3000, fixed to 12,000 before uploading).
+- The benchmark zip was rebuilt locally from the downloaded `benchmark/` folder
+  (the kernel's `results/benchmark.zip` was not collected by `kernels output`).
+- Model cards carry **no LPIPS** value because it was not measured (`null` in the
+  eval JSON). Push a new version once LPIPS is run.

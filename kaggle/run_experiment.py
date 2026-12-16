@@ -8,9 +8,10 @@ public Pexels mirror dataset, mounted read-only. Nothing large is written to
 Environment:
     EDN_MODEL           A_unet (default) or B_swinir
     EDN_HOURS           training time budget (default 6)
-    EDN_PER_CATEGORY    images per category in the subset (default 375)
+    EDN_PER_CATEGORY    images per category in the subset (default data.local_pool_per_category = 1500)
     EDN_EVAL_LIMIT      validation images per tier (default 100)
     EDN_SKIP_TRAIN      1 = data + hardware only
+    EDN_INSTALL_LPIPS   1 = pip install lpips before evaluation (default 1)
 """
 
 from __future__ import annotations
@@ -209,9 +210,10 @@ def _config_value(dotted: str, default):
 def stage_data(log: Tee) -> Path:
     """Prepare the corpus, then the split.
 
-    pool=local (default) : copy a filtered subset into the writable data root at
-                          2x INTER_AREA + JPEG q92. Local reads keep the GPU fed;
-                          reading 110k random files off the mount stalled a run.
+    pool=local (default) : copy a fast header-checked subset (original JPEG bytes,
+                          no decode) into the writable data root. Local reads keep
+                          the GPU fed; reading 110k random files off the mount
+                          stalled a run.
     pool=all             : no copy, train straight off the read-only mount.
     """
     pool = os.environ.get("EDN_POOL", "local")
@@ -242,6 +244,28 @@ def stage_preview(log: Tee) -> None:
 
 def stage_train(log: Tee, model: str, hours: float) -> None:
     run([PY, "-m", "src.train.run", "--model", model, "--hours", str(hours)], log, timeout=hours * 3600 + 1800)
+
+
+def stage_lpips(log: Tee) -> None:
+    """Install LPIPS when the kernel has internet; evaluation skips it gracefully if not.
+
+    Measured 2026-12-16: the image has no `lpips` module, so every LPIPS value
+    in eval_*.json came out null (P012).
+    """
+    if os.environ.get("EDN_INSTALL_LPIPS", "1") != "1":
+        return
+    try:
+        result = subprocess.run(
+            [PY, "-m", "pip", "install", "--quiet", "--no-input", "--disable-pip-version-check", "lpips==0.1.4"],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        log(f"lpips install: rc={result.returncode}")
+        if result.returncode != 0:
+            log(((result.stderr or "") + (result.stdout or "")).strip()[-600:])
+    except Exception as exc:  # noqa: BLE001
+        log(f"lpips install skipped: {exc}")
 
 
 def stage_eval(log: Tee, model: str) -> None:
@@ -302,7 +326,7 @@ def summarise(log: Tee, model: str, started: float) -> None:
     summary: dict = {
         "model": model,
         "hours_budget": float(os.environ.get("EDN_HOURS", "6")),
-        "pool": os.environ.get("EDN_POOL", "all"),
+        "pool": os.environ.get("EDN_POOL", "local"),
         "per_category": int(os.environ.get("EDN_PER_CATEGORY", "0")),
         "total_seconds": round(time.time() - started, 1),
         "timings": {key: round(value, 1) for key, value in TIMINGS.items()},
@@ -365,6 +389,7 @@ def main() -> int:
         if not skip_train:
             stage_train(log, model, hours)
             TIMINGS["train"] = time.time() - marks["preview"]
+            stage_lpips(log)
             stage_eval(log, model)
             TIMINGS["eval"] = time.time() - marks["preview"] - TIMINGS["train"]
             stage_benchmark(log)

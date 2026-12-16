@@ -27,6 +27,7 @@ data/*
 checkpoints/
 outputs/
 build/
+results/
 runs/
 *.pth
 *.pt

@@ -7,47 +7,43 @@ tags:
 # Phases
 
 `done` = implemented **and** verified by a command that actually ran.
-Related: [[PROJECT]] · [[DECISIONS]] · [[EXPERIMENTS]]
+Related: [[PROJECT]] · [[DECISIONS]] · [[EXPERIMENTS]] · [[PROBLEMS]]
 
 | Phase | Scope | Status | Evidence |
 | --- | --- | --- | --- |
 | 0 | Repo, config, vault, Kaggle hardware cell | done | measured T4×2 report → [[HARDWARE]] |
-| 1 | Corpus selection, provenance CSV | **done on Kaggle** | 109,971 listed, 12,000 copied in 1499 s, per-category counts in [[DATASET]] |
-| 2 | 300-image val split, disjoint | done | `train.txt` 11,700 / `val.txt` 300 |
+| 1 | Corpus selection, provenance CSV | done on Kaggle | 12,000 images copied in ~1,523 s, per-category counts in [[DATASET]] |
+| 2 | 300-image val split, disjoint | done on Kaggle | `train.txt` 11,700 / `val.txt` 300 |
 | 3 | Second-order degradation + realism grid | done | grid written on Kaggle (2048×512) |
-| 4 | Dataset/DataLoader | done, worker model fixed | preflight 0.2 s; fork deadlock → spawn + fallback ([[PROBLEMS]] P011) |
-| 5 | Experiments A and B | rerun queued (v7) | v6 aborted by the watchdog after 20.5 min |
-| 6 | Evaluation, baselines, real photos | implemented, not yet run on real data | eval JSON/CSV/grids verified on mock data |
-| 7 | Tiled CLI inference | implemented, smoke tested | `enhance.py` ran on a smoke checkpoint |
+| 4 | Dataset/DataLoader | done | spawn workers + in-process fallback, preflight 0.2 s ([[PROBLEMS]] P011) |
+| 5 | Experiments A and B | **done** | A: 60,000 steps / 152 min; B: 32,050 steps hit the 6 h cap → [[EXPERIMENTS]] |
+| 6 | Evaluation, baselines | **done** (LPIPS missing) | eval JSON/CSV + grids on 100 val images × 3 tiers; `lpips` absent on the image |
+| 7 | Tiled CLI inference | done | `enhance.py` verified on a smoke checkpoint |
 | 8 | Optional extras | not implemented | deliberately skipped |
+| 9 | Publishing | **done** | benchmark dataset `ready`, model with 2 instances → [[PUBLISHING]] |
 
-## What actually ran (2026-12-14)
+## What actually ran
 
-| Command | Result |
+| Command / run | Result |
 | --- | --- |
-| `python -m pytest tests` | 78 passed |
+| `python -m pytest tests` | 80 passed |
 | `python scripts/sanity_phase0.py` | PASS (config, layout, vault links, secrets, size) |
-| Kaggle data stage (v5) | 109,971 images listed, train 109,671 / val 300, 300 metadata rows, grid 2048×512 |
-| Kaggle training (v5) | **hung**, no output after `device: cuda`, killed at 12 h → [[PROBLEMS]] P010 |
-| local pool + 3-step run (mock mount) | preflight + heartbeat + watchdog work, 0.3 s/step after warm-up |
-| `python -m src.train.run --model A_unet --smoke` | loss 0.316 → 0.161, val PSNR 13.31 dB |
-| `python -m src.metrics.evaluate --model A_unet --smoke --limit 4 --no-lpips` | JSON/CSV + grids written |
+| Kaggle A v7 (`ednupscale-train-a-unet`) | **COMPLETE**: 12,000 pool, 11,700/300, 60,000 steps, val PSNR 21.565 dB, eval 100 imgs |
+| Kaggle B v5 (`ednupscale-train-b-swinir`) | **COMPLETE** at the 6 h budget: 32,050 steps, val PSNR 21.456 dB |
+| `publish_kaggle.py dataset` | `aymencharafedn/ednupscale-benchmark` — status `ready` |
+| `publish_kaggle.py model` (A, B) | `aymencharafedn/ednupscale` PyTorch: `a-residual-unet`, `b-window-attention-unet` |
 
 Smoke and mock numbers are **not** results.
 
-## Pending
+## Pending / next
 
-- Kaggle GPU queue: train A kernel version 1 is queued; version 2 (memory +
-  dataset fixes) waits for a free session slot (limit: 2 per account).
-- Hardware report: kernel queued; the training kernel writes `hardware.json` too.
-- Real metrics for A and B.
-- Publish `ednupscale-benchmark` and the `ednupscale` model after the first real
-  checkpoint → [[PUBLISHING]].
+- LPIPS on both models (`pip install lpips` in the runner, then re-evaluate).
+- B at the full 60k schedule (~11 h; over the 6 h budget, under the 12 h cap).
+- Real-photo qualitative grid (no paired reference).
 
 ## Open risks
 
 - Two T4s: DDP is not implemented; training is single-GPU.
-- Reading 110k files over the Kaggle mount: prefetch may bottleneck the step
-  time. Mitigated by 3 workers + reduced JPEG decode; measure with `run.log`.
-- `B_swinir` attention at full resolution may be slower than A at equal params;
-  measure inference time before claiming a winner.
+- `B_swinir` is 4.4× slower per step than A (0.674 vs 0.152 s/step); full
+  schedule does not fit a 6 h budget.
+- Single seed per model: no error bars.

@@ -4,10 +4,29 @@ Blind image restoration in PyTorch, trained **only on synthetic degradations**,
 with no paired dataset. A single model maps a degraded image to a plausible clean
 image at the **same resolution**.
 
-> **Status: phases 1–7 implemented; local tests and CPU smoke runs pass.**
-> The real corpus (110k Pexels images on Kaggle) is selected, trained and
-> evaluated by Kaggle kernels pushed through the API. No number below comes from
-> the real run yet — measured results go to [vault/EXPERIMENTS.md](vault/EXPERIMENTS.md).
+> **Status: trained and evaluated on Kaggle; benchmark dataset and models published.**
+> - Benchmark dataset: https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark
+> - Model (2 instances): https://www.kaggle.com/models/aymencharafedn/ednupscale
+> - Full run log and failure list: [vault/EXPERIMENTS.md](vault/EXPERIMENTS.md).
+
+## Results (measured, 100 validation images per tier)
+
+| Model | Params | Steps | Train time (1 T4) | PSNR easy / med / hard | SSIM easy / med / hard |
+| --- | --- | --- | --- | --- | --- |
+| A — residual U-Net | 2.37 M | 60,000 (full schedule) | 152 min | **23.13 / 21.56 / 20.43** | .7495 / .6649 / .6300 |
+| B — window-attention U-Net | 2.16 M | 32,050 (6 h cap) | 360 min | 22.99 / 21.45 / 19.91 | .7570 / .6669 / .6297 |
+| Degraded input (baseline) | 0 | — | — | 21.61 / 20.35 / 18.79 | .6993 / .5939 / .5557 |
+| NLM + unsharp (baseline) | 0 | — | — | 20.95 / 20.10 / 18.65 | .6869 / .6049 / .5702 |
+
+- A beats the degraded input by **+1.52 / +1.21 / +1.65 dB** and beats the classical
+  baseline at every tier.
+- B is 4.4× slower per step and was cut by the 6 h budget; at equal step count
+  (32k) it was slightly ahead of A on val PSNR (21.46 vs 21.31 dB).
+- **LPIPS was not measured**: the `lpips` package was absent on the Kaggle image,
+  so every LPIPS field is `null`. No perceptual number is claimed.
+- Both models regress against the input on a few flat/very dark images (20 listed
+  per model in `eval_*.json`; worst case −14.8 dB).
+- One seed only, so no confidence interval is reported.
 
 ## Honest limitations
 
@@ -72,10 +91,13 @@ python scripts/publish_kaggle.py model --model A_unet \
     --eval outputs/kaggle_a/results/eval_A_unet.json
 ```
 
-The kernel trains **directly off the mounted 110k-image mirror** (`pool: all`,
-no copy, no disk cost) with reduced-resolution JPEG decode so a 256 px crop does
-not pay for a 20 MP decode. Validation is a fixed 300-image split, excluded from
-training.
+By default (`data.pool: local`) the kernel copies a deterministic 12,000-image
+subset (1,500 per category) from the mounted mirror into `/tmp` as original JPEG
+bytes, then trains off local disk. Reading 110k random files off the read-only
+mount stalled a whole GPU session (see `vault/PROBLEMS.md` P010–P011); the local
+copy takes ~25 min and keeps the T4 fed. Validation is a fixed 300-image split,
+excluded from training. DataLoader workers use `spawn` with an automatic
+in-process fallback, plus a 20-min stall watchdog.
 
 ## Phase 0 — hardware report
 
@@ -100,25 +122,22 @@ A hardware profile overrides **only** `data.patch_size`, `train.batch_size`,
 `train.amp`, `train.num_workers`. Model, loss and eval settings stay identical,
 which is what makes experiments A and B comparable.
 
-Current default: `hardware.profile: gpu_16_24gb` (assumption, confirmed after the
-real report).
+Current default: `hardware.profile: gpu_15gb_t4` (measured: 2 × Tesla T4
+14.56 GiB; training uses one GPU — DDP is not implemented).
 
 ## Phases and commands
 
 | Phase | Status | Command (on Kaggle) |
 | --- | --- | --- |
 | 0 | done | `python kaggle/phase0_hardware.py` |
-| 1 | selector written, not yet executed on Kaggle | `python -m src.data.split` + `python -m src.data.select --attach <mount>` |
-| 2 | implemented, unit-tested | `python -m src.data.split --clean-dir <mount>` |
-| 3 | implemented, unit-tested | `python -m src.degradations.preview --n 8` |
-| 4 | implemented, unit-tested | `python -m pytest tests -q` |
-| 5 | implemented, local integration tested | `python -m src.train.run --model A_unet --hours 6` |
-| 6 | implemented, local integration tested | `python -m src.metrics.evaluate --model A_unet --real` |
-| 7 | implemented, local integration tested | `python enhance.py --input in/ --output out/` |
+| 1 | done on Kaggle (12,000 images) | `python -m src.data.select --source <mount> --attach <dir>` |
+| 2 | done on Kaggle (11,700 / 300) | `python -m src.data.split --val-count 300` |
+| 3 | done | `python -m src.degradations.preview --n 8` |
+| 4 | done | `python -m pytest tests -q` |
+| 5 | done: A 60k steps, B 32k (6 h cap) | `python -m src.train.run --model A_unet --hours 6` |
+| 6 | done: PSNR/SSIM + baselines; LPIPS missing | `python -m src.metrics.evaluate --model A_unet --real` |
+| 7 | implemented, smoke tested | `python enhance.py --input in/ --output out/` |
 | 8 | not implemented (optional) | GAN fine-tune, curriculum, ONNX, Gradio |
-
-The GPU runs are queued on Kaggle; nothing in this repo claims a real result
-before the kernel output is downloaded.
 
 ## Models
 
@@ -155,9 +174,11 @@ Selection is deterministic (`src/data/select.py`); every validation image is
 recorded in `data/metadata.csv` (URL, author, licence, category, dimensions).
 The CSV is committed; images never are.
 
-With `data.pool: all`, training reads the whole mirrored corpus directly from the
-mount: no copy, no disk cost. `data.pool: per_category` instead copies a filtered
-375-per-category subset (quality + duplicate filters) into the writable data dir.
+Default `data.pool: local` copies 1,500 per category (12,000 originals) to `/tmp`
+with a header-only dimension check. The measured selection: portrait 1500,
+landscape 1500, urban 1500, food 1500, texture 1500, night 1417, indoor 711,
+text_signs 147, plus 2,225 unmatched fill. `pool: all` (no copy) and
+`pool: per_category` (full quality + duplicate filters) remain available.
 
 Real degraded test photos come from a private Kaggle dataset under
 `/kaggle/input` and are never trained on. They are not redistributed in this repo.
