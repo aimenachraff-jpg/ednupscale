@@ -54,7 +54,7 @@ python scripts/publish_kaggle.py model --model A_unet \
 
 | Artifact | State |
 | --- | --- |
-| https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark | **public, `ready`** — 100 images × 4 folders (405 files, 67.9 MiB) + metadata, checksums, licence, config snapshot, README |
+| https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark | **public, `ready`, version 2** — 100 images × 4 folders (407 files, 67.9 MiB) + metadata, checksums, licence, config snapshot, README; usability **0.765 (76.5%)**, 5 tags |
 | https://www.kaggle.com/models/aymencharafedn/ednupscale | **public** — PyTorch, instances `a-residual-unet` (val PSNR 21.56 dB) and `b-window-attention-unet` (21.46 dB) |
 | `ednupscale-code` (private) | created, versioned with the kernels |
 | `ednupscale-train-a-unet` kernel | v7 COMPLETE |
@@ -90,6 +90,12 @@ Publishing notes:
   **1901 chars** after finding that Kaggle truncates longer descriptions from the
   front (a 4170-char description was served as the last ~2085 chars, losing the
   title). GitHub link kept in the compact version.
+- 2026-12-16 dataset **version 2** created: 407 files, compact 1901-char card
+  intact end-to-end, 5 tags. Usability rating went **0.235 → 0.765** (13/17).
+  Kaggle keeps at most **5 tags**, and version creation merges new keywords with
+  the live ones (5 existing + 5 new = 10 > 5 → "max category limit"); the fix is
+  to clear the live keywords first. Remaining gaps need the web UI (cover image,
+  provenance, update frequency) or a public notebook.
 - Profile badges checked 2026-12-16: `Dataset Creator Badge` and
   `API Dataset Creator Badge` present; no separate "Model Creator" badge exists
   in the profile badge list — the public model is credited on the model page
