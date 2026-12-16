@@ -67,3 +67,19 @@ Publishing notes:
   (the kernel's `results/benchmark.zip` was not collected by `kernels output`).
 - Model cards carry **no LPIPS** value because it was not measured (`null` in the
   eval JSON). Push a new version once LPIPS is run.
+- 2026-12-16 metadata pass (live): dataset title/subtitle/description + 6 tags
+  (`computer vision`, `image`, `deep learning`, `denoising`,
+  `image super resolution`, `artificial intelligence`) applied and visible on the
+  public page; `publish_kaggle.py dataset` now writes these fields (before it
+  only wrote title/id/licence, so a new version would have dropped them).
+- 2026-12-16 model cards: model-level description is now the family overview
+  (A and B, baseline, benchmark link, usage, training data, limits); each
+  instance overview is its full measured card (`model_card`). Pushed with
+  `kaggle models update` / `kaggle models instances update`.
+- Model tags: `ApiUpdateModelRequest` and the CLI expose no tags field, so the
+  model carries title/subtitle/description and `tags: []` (dataset has the tags).
+  Workaround for the CLI field-mask bug in `provenanceSources`: P012.
+- Profile badges checked 2026-12-16: `Dataset Creator Badge` and
+  `API Dataset Creator Badge` present; no separate "Model Creator" badge exists
+  in the profile badge list — the public model is credited on the model page
+  ("Created On 2026.12.16") and listed under the profile's Models (1) tab.

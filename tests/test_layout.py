@@ -33,5 +33,7 @@ def test_no_dataset_files_in_repo() -> None:
         and path.suffix.lower() in heavy
         and ".git" not in path.parts
         and not ignored & set(path.relative_to(ROOT).parts)
+        and not any(part.startswith("test_out") for part in path.relative_to(ROOT).parts)
+        and "test_images" not in path.relative_to(ROOT).parts
     ]
     assert not offenders, f"unexpected binary files: {offenders}"

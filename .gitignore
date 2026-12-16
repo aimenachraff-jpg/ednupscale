@@ -28,6 +28,11 @@ checkpoints/
 outputs/
 build/
 results/
+
+# Local inference scratch
+test_images/
+test_out*/
+
 runs/
 *.pth
 *.pt

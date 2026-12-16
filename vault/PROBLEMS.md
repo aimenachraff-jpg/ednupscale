@@ -97,3 +97,15 @@ Fix: `spawn` start method for the loader (`train.loader_start_method`, torch 2.1
 on this image), plus `train.first_batch_timeout_s: 240` — if workers still never
 deliver, the loader is rebuilt with `num_workers=0` and training continues
 in-process. The run log states which path was used.
+
+## P012 — `kaggle models update` rejects `provenanceSources` in its FieldMask
+
+Updating model metadata failed with `Fail to parse FieldMask: Path name
+"provenance_sources" ... must not contain "_"s` (the CLI/SDK puts the snake_case
+name in a camelCase FieldMask). That is why the first publish of B left the
+public model page on A's card. Fix in `scripts/publish_kaggle.py`: batch updates
+use the CLI with `provenanceSources` temporarily cleared (provenance was set at
+creation and is kept server-side), then the staged file is restored. Instance
+metadata is re-pushed on every publish. Separate limitation: model tags are not
+writable through the public CLI/API (`ApiUpdateModelRequest` has no tags field);
+tags work on datasets only.
