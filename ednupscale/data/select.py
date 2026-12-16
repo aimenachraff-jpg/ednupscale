@@ -4,7 +4,7 @@ Runs on Kaggle only (the mirror is a Kaggle dataset). Images are copied as the
 original JPEG bytes: no re-encoding, no extra compression. Every kept image gets
 a row in ``data/metadata.csv`` with its licence and source URL.
 
-    python -m src.data.select \
+    python -m ednupscale.data.select \
         --source /kaggle/input/pexels-110k-768p-min-jpg/images \
         --per-category 375
 
@@ -27,9 +27,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.data.collect import CSV_COLUMNS, LICENSE, SOURCE, human_gib, phash, hamming
-from src.data.dataset import IMAGE_EXTS
-from src.utils.config import apply_profile, get, load_config
+from ednupscale.data.collect import CSV_COLUMNS, LICENSE, SOURCE, human_gib, phash, hamming
+from ednupscale.data.dataset import IMAGE_EXTS
+from ednupscale.utils.config import apply_profile, get, load_config
 
 # First match wins: specific categories before broad ones.
 CATEGORY_WORDS: dict[str, tuple[str, ...]] = {
@@ -390,7 +390,7 @@ def main() -> int:
     cfg = apply_profile(load_config(args.config), args.profile)
 
     if args.attach:
-        from src.data.split import read_list
+        from ednupscale.data.split import read_list
 
         names_file = Path(args.names_from or (Path(get(cfg, "paths.splits_dir")) / "val.txt"))
         names = read_list(names_file)

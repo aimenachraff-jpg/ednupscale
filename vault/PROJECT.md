@@ -32,16 +32,21 @@ result files. See [[PHASES]] for status.
   See [[DATASET]] and [[EXPERIMENTS]].
 
 **Current status**
-Phases 1–7 implemented. Locally verified: 65 unit tests, a 12-step CPU smoke run
-for both models, evaluation and tiled inference on smoke checkpoints. Nothing has
-run on the real dataset yet. Phase 1 (collector) has never executed.
+Phases 0–7 and 9 done on Kaggle: A (60k steps) and B (32k, 6 h cap) trained,
+evaluated on 100 validation images × 3 tiers, benchmark dataset and Kaggle model
+published publicly. Code converted to the installable Python package
+`ednupscale` (`pip install "ednupscale @ git+https://github.com/aimenachraff-jpg/ednupscale.git"`),
+83 local tests pass, sdist + wheel built and tested out-of-repo. LPIPS still
+unmeasured; B at 60k steps optional; Phase 8 extras skipped deliberately.
+See [[PHASES]], [[EXPERIMENTS]], [[PUBLISHING]].
 
 **Next step**
-Run the Phase 0 hardware kernel through the Kaggle API, then collect the dataset,
-split it, and train A and B with the real split.
+Optional: re-evaluate both checkpoints with LPIPS installed, then publish a new
+Kaggle model version if numbers are obtained.
 
 **Repository**
-`https://github.com/aimenachraff-jpg/ednupscale` (private, branch `main`).
+`https://github.com/aimenachraff-jpg/ednupscale` (**public**, branch `main`).
+Python package: `ednupscale` (`pyproject.toml`, Apache-2.0 `LICENSE`).
 Local root: `C:\aymen\master 2\ednupscale`.
 
 **Memory**

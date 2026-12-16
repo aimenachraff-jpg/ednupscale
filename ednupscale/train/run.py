@@ -1,8 +1,8 @@
 """Training entry point for experiments A and B.
 
-    python -m src.train.run --model A_unet
-    python -m src.train.run --model B_swinir
-    python -m src.train.run --model A_unet --smoke   # CPU sanity, tiny data
+    python -m ednupscale.train.run --model A_unet
+    python -m ednupscale.train.run --model B_swinir
+    python -m ednupscale.train.run --model A_unet --smoke   # CPU sanity, tiny data
 
 Checkpoints: ``<checkpoint_dir>/<model>/latest.pt`` and ``best.pt``.
 Resume is automatic unless ``train.resume`` is false.
@@ -25,12 +25,12 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from src.data.dataset import RestorationDataset, list_images
-from src.data.split import read_list
-from src.metrics.psnr_ssim import psnr
-from src.models.build import build_model, count_params
-from src.utils.config import apply_path_root, apply_profile, get, load_config
-from src.utils.seed import set_seed, worker_init_fn
+from ednupscale.data.dataset import RestorationDataset, list_images
+from ednupscale.data.split import read_list
+from ednupscale.metrics.psnr_ssim import psnr
+from ednupscale.models.build import build_model, count_params
+from ednupscale.utils.config import apply_path_root, apply_profile, get, load_config
+from ednupscale.utils.seed import set_seed, worker_init_fn
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _PROGRESS = [time.time()]

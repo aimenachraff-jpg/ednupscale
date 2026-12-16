@@ -7,8 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from src.data.dataset import list_images
-from src.utils.config import apply_profile, get, load_config
+from ednupscale.data.dataset import list_images
+from ednupscale.utils.config import apply_profile, get, load_config
 
 
 def split_names(

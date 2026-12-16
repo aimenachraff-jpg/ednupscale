@@ -1,7 +1,7 @@
 """Pexels collector with quality/dedup filters. Kaggle only.
 
     export PEXELS_API_KEY=...           # or use a Kaggle Secret
-    python -m src.data.collect --per-category 375
+    python -m ednupscale.data.collect --per-category 375
 
 Never run this locally: it downloads images. The licence of every kept image is
 recorded in ``data/metadata.csv``; images themselves stay on Kaggle.
@@ -22,7 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.utils.config import apply_profile, get, load_config
+from ednupscale.utils.config import apply_profile, get, load_config
 
 API_URL = "https://api.pexels.com/v1/search"
 SOURCE = "pexels"

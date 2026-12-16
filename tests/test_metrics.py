@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import torch
 
-from src.data.split import split_names
-from src.metrics.psnr_ssim import psnr, ssim
+from ednupscale.data.split import split_names
+from ednupscale.metrics.psnr_ssim import psnr, ssim
 
 
 def test_psnr_identical_is_capped() -> None:

@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 import torch
 
-from src.models.build import build_model, count_params
-from src.models.swin_lite import WindowBlock
-from src.utils.config import load_config
+from ednupscale.models.build import build_model, count_params
+from ednupscale.models.swin_lite import WindowBlock
+from ednupscale.utils.config import load_config
 
 
 @pytest.fixture(scope="module")

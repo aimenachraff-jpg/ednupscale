@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 import torch
 
-from src.data.dataset import RestorationDataset, list_images, read_rgb
-from src.utils.config import load_config
+from ednupscale.data.dataset import RestorationDataset, list_images, read_rgb
+from ednupscale.utils.config import load_config
 
 
 def _make_images(root: Path, count: int, size: int = 128, seed: int = 0) -> list[Path]:
@@ -80,7 +80,7 @@ def test_read_rgb_roundtrip(tmp_path: Path) -> None:
 
 
 def test_capped_read_shrinks_large_jpegs(tmp_path: Path) -> None:
-    from src.data.dataset import read_rgb_capped
+    from ednupscale.data.dataset import read_rgb_capped
 
     image = np.random.default_rng(0).integers(0, 256, (512, 512, 3), dtype=np.uint8)
     path = tmp_path / "big.jpg"

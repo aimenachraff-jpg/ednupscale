@@ -99,10 +99,10 @@ Each phase adds one cell in `kaggle/run.ipynb`:
 
 | Phase | Entry point (planned) |
 | --- | --- |
-| 1 | `python -m src.data.collect --config configs/config.yaml` |
-| 2 | `python -m src.data.split` |
-| 3 | `python -m src.degradations.preview --grid 20` |
+| 1 | `python -m ednupscale.data.collect --config configs/config.yaml` |
+| 2 | `python -m ednupscale.data.split` |
+| 3 | `python -m ednupscale.degradations.preview --grid 20` |
 | 4 | `pytest tests -q` |
-| 5 | `python -m src.train.run --model A_unet` / `B_swinir` |
-| 6 | `python -m src.metrics.evaluate --ckpt ...` |
+| 5 | `python -m ednupscale.train.run --model A_unet` / `B_swinir` |
+| 6 | `python -m ednupscale.metrics.evaluate --ckpt ...` |
 | 7 | `python enhance.py --input ... --output ...` |

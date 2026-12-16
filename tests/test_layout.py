@@ -8,12 +8,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_expected_directories_exist() -> None:
-    for name in ("src", "configs", "kaggle", "tests", "vault", "scripts", "data"):
+    for name in ("ednupscale", "configs", "kaggle", "tests", "vault", "scripts", "data"):
         assert (ROOT / name).is_dir(), f"missing directory: {name}"
 
 
 def test_phase0_files_exist() -> None:
-    for name in ("README.md", "requirements.txt", ".gitignore", "pytest.ini"):
+    for name in ("README.md", "requirements.txt", ".gitignore", "pytest.ini", "pyproject.toml", "LICENSE"):
         assert (ROOT / name).is_file(), f"missing file: {name}"
 
 

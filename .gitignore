@@ -29,6 +29,11 @@ outputs/
 build/
 results/
 
+# Python packaging
+dist/
+*.egg-info/
+*.whl
+
 # Local inference scratch
 test_images/
 test_out*/

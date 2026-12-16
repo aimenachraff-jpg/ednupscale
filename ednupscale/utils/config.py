@@ -9,13 +9,30 @@ from __future__ import annotations
 
 import copy
 import os
+import sys
+import sysconfig
 from pathlib import Path
 from typing import Any, Mapping, MutableMapping
 
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CONFIG_PATH = REPO_ROOT / "configs" / "config.yaml"
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _find_default_config() -> Path:
+    """Locate the single-source config in a checkout or an installed wheel."""
+    candidates = [
+        PACKAGE_ROOT / "configs" / "config.yaml",
+        Path(sysconfig.get_path("data")) / "share" / "ednupscale" / "config.yaml",
+        Path(sys.prefix) / "share" / "ednupscale" / "config.yaml",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return candidates[0]
+
+
+DEFAULT_CONFIG_PATH = _find_default_config()
 
 # Keys a hardware profile is allowed to override: (section, key).
 _PROFILE_KEYS: tuple[tuple[str, str], ...] = (
@@ -63,7 +80,8 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
     the code can be pointed at a different corpus without editing the file
     (used by the Kaggle runner, which discovers the mounted dataset at runtime).
     """
-    config_path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
+    explicit = path if path is not None else os.environ.get("EDN_CONFIG")
+    config_path = Path(explicit) if explicit is not None else DEFAULT_CONFIG_PATH
     if not config_path.is_file():
         raise ConfigError(f"config not found: {config_path}")
     with config_path.open("r", encoding="utf-8") as handle:

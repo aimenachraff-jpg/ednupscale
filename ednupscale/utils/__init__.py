@@ -1,13 +1,13 @@
 """Shared utilities: config loading and deterministic seeding."""
 
-from src.utils.config import (
+from ednupscale.utils.config import (
     ConfigError,
     apply_profile,
     get,
     load_config,
     validate_config,
 )
-from src.utils.seed import set_seed, worker_init_fn
+from ednupscale.utils.seed import set_seed, worker_init_fn
 
 __all__ = [
     "ConfigError",

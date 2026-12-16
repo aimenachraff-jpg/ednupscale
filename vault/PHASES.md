@@ -18,15 +18,17 @@ Related: [[PROJECT]] · [[DECISIONS]] · [[EXPERIMENTS]] · [[PROBLEMS]]
 | 4 | Dataset/DataLoader | done | spawn workers + in-process fallback, preflight 0.2 s ([[PROBLEMS]] P011) |
 | 5 | Experiments A and B | **done** | A: 60,000 steps / 152 min; B: 32,050 steps hit the 6 h cap → [[EXPERIMENTS]] |
 | 6 | Evaluation, baselines | **done** (LPIPS missing) | eval JSON/CSV + grids on 100 val images × 3 tiers; `lpips` absent on the image |
-| 7 | Tiled CLI inference | done | `enhance.py` verified on a smoke checkpoint |
+| 7 | Tiled CLI inference | done | `ednupscale enhance` / `enhance.py` verified on smoke + A checkpoint (CPU) |
 | 8 | Optional extras | not implemented | deliberately skipped |
 | 9 | Publishing | **done** | benchmark dataset `ready`, model with 2 instances → [[PUBLISHING]] |
+| 10 | Public GitHub + Python package | **done** | public repo, `ednupscale` wheel/sdist built, wheel installed out-of-repo and CLI run (D034) |
 
 ## What actually ran
 
 | Command / run | Result |
 | --- | --- |
-| `python -m pytest tests` | 80 passed |
+| `python -m pytest tests` | 83 passed |
+| `python -m build` + wheel install in a temp venv | sdist + wheel built, twine check PASSED, config resolved from `share/ednupscale/config.yaml`, `ednupscale --version` and CPU enhance run OK |
 | `python scripts/sanity_phase0.py` | PASS (config, layout, vault links, secrets, size) |
 | Kaggle A v7 (`ednupscale-train-a-unet`) | **COMPLETE**: 12,000 pool, 11,700/300, 60,000 steps, val PSNR 21.565 dB, eval 100 imgs |
 | Kaggle B v5 (`ednupscale-train-b-swinir`) | **COMPLETE** at the 6 h budget: 32,050 steps, val PSNR 21.456 dB |

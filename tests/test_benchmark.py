@@ -10,8 +10,8 @@ import cv2
 import numpy as np
 import pytest
 
-from src.data.benchmark import TIERS, build
-from src.utils.config import load_config
+from ednupscale.data.benchmark import TIERS, build
+from ednupscale.utils.config import load_config
 
 
 @pytest.fixture()
@@ -33,7 +33,7 @@ def benchmark_cfg(tmp_path: Path) -> dict:
                      "source_url": f"https://www.pexels.com/photo/{index}/", "author": "Test"})
     (splits / "val.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
 
-    from src.data.collect import CSV_COLUMNS
+    from ednupscale.data.collect import CSV_COLUMNS
 
     with (tmp_path / "data" / "metadata.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=CSV_COLUMNS, extrasaction="ignore")

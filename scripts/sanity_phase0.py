@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.utils.config import apply_profile, load_config  # noqa: E402
+from ednupscale.utils.config import apply_profile, load_config  # noqa: E402
 
 SECRET_PATTERNS = (
     re.compile(r"ghp_[A-Za-z0-9]{20,}"),
@@ -42,7 +42,7 @@ def main() -> int:
         resolved = apply_profile(config, name)
         ok &= check(resolved["data"]["patch_size"] % 16 == 0, f"profile {name}: patch divisible by 16")
 
-    for rel in ("src", "configs", "kaggle", "tests", "vault", "scripts", "data"):
+    for rel in ("ednupscale", "configs", "kaggle", "tests", "vault", "scripts", "data"):
         ok &= check((ROOT / rel).is_dir(), f"layout: {rel}/")
 
     notes = {path.stem for path in (ROOT / "vault").glob("*.md")}
@@ -72,6 +72,8 @@ def main() -> int:
     ok &= check(not big, f"no file over 2 MiB ({big})" if big else "no file over 2 MiB")
 
     ok &= check((ROOT / "kaggle" / "run.ipynb").is_file(), "kaggle: run.ipynb present")
+    ok &= check((ROOT / "pyproject.toml").is_file(), "package: pyproject.toml present")
+    ok &= check((ROOT / "LICENSE").is_file(), "package: LICENSE present")
     print("\nphase 0 sanity:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 

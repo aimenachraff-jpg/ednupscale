@@ -1,7 +1,7 @@
 """Evaluation on synthetic validation (full-reference) and real photos (visual).
 
-    python -m src.metrics.evaluate --model A_unet
-    python -m src.metrics.evaluate --model A_unet --real
+    python -m ednupscale.metrics.evaluate --model A_unet
+    python -m ednupscale.metrics.evaluate --model A_unet --real
 
 Synthetic: PSNR / SSIM / LPIPS per severity tier + baselines + failure cases.
 Real: no ground truth, side-by-side images only; no-reference metrics are
@@ -20,14 +20,14 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from src.data.dataset import center_crop, list_images, read_rgb, read_rgb_capped, resize_min_side, seed_for
-from src.data.split import read_list
-from src.degradations.pipeline import DegradationPipeline
-from src.inference.tiled import enhance_image
-from src.metrics.classical import nlm_unsharp
-from src.metrics.psnr_ssim import psnr, ssim
-from src.models.build import build_model, count_params
-from src.utils.config import apply_path_root, apply_profile, get, load_config
+from ednupscale.data.dataset import center_crop, list_images, read_rgb, read_rgb_capped, resize_min_side, seed_for
+from ednupscale.data.split import read_list
+from ednupscale.degradations.pipeline import DegradationPipeline
+from ednupscale.inference.tiled import enhance_image
+from ednupscale.metrics.classical import nlm_unsharp
+from ednupscale.metrics.psnr_ssim import psnr, ssim
+from ednupscale.models.build import build_model, count_params
+from ednupscale.utils.config import apply_path_root, apply_profile, get, load_config
 
 METHODS = ("model", "input", "nlm_unsharp")
 

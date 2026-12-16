@@ -6,7 +6,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from src.inference.tiled import enhance_image
+from ednupscale.inference.tiled import enhance_image
 
 
 class Pointwise(nn.Module):

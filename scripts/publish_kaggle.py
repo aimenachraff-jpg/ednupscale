@@ -30,6 +30,8 @@ MODEL_TITLE = "ednupscale — blind image restoration"
 INSTANCE_SLUGS = {"A_unet": "a-residual-unet", "B_swinir": "b-window-attention-unet"}
 MIRROR_URL = "https://www.kaggle.com/datasets/innominate817/pexels-110k-768p-min-jpg"
 BENCHMARK_URL = f"https://www.kaggle.com/datasets/{DATASET_ID}"
+MODEL_URL = f"https://www.kaggle.com/models/{OWNER}/{MODEL_SLUG}"
+REPO_URL = "https://github.com/aimenachraff-jpg/ednupscale"
 DATASET_SUBTITLE = "100 photos x clean / easy / medium / hard synthetic degradation tiers"
 DATASET_KEYWORDS = [
     "computer vision",
@@ -125,8 +127,8 @@ source URL per image. Degradations, metadata and config: CC BY 4.0.
 
 ## Source
 
-Built by the ednupscale project (code and models:
-https://www.kaggle.com/models/aymencharafedn/ednupscale).
+- Code, Python package and model cards: https://github.com/aimenachraff-jpg/ednupscale
+- Models: https://www.kaggle.com/models/aymencharafedn/ednupscale
 """
 
 
@@ -228,10 +230,15 @@ def model_description() -> str:
             "The 100 held-out validation images with clean references and the same three",
             "degradation tiers are public: " + BENCHMARK_URL,
             "",
-            "## Usage",
+            "## Source & package",
+            "",
+            "- Code and Python package: " + REPO_URL,
+            "",
+            "Install the package from GitHub:",
             "",
             "```bash",
-            "python enhance.py --input photo.jpg --output out/ --model A_unet",
+            f'pip install "ednupscale @ git+{REPO_URL}.git"',
+            "ednupscale enhance --input photo.jpg --output out/ --model A_unet",
             "```",
             "",
             "Each variation ships `model.pt` (EMA weights + resolved config), `config.yaml`",
@@ -239,7 +246,7 @@ def model_description() -> str:
             "",
             "```python",
             "import torch",
-            "from src.models.build import build_model",
+            "from ednupscale import build_model",
             "",
             "state = torch.load('model.pt', map_location='cpu', weights_only=False)",
             "model = build_model('A_unet', state['config']).eval()",
@@ -312,11 +319,15 @@ def model_card(model: str, state: dict, params_mb: float, eval_summary: dict | N
         "## Benchmark",
         f"Held-out validation benchmark: {BENCHMARK_URL}",
         "",
+        "## Source & package",
+        f"Code: {REPO_URL}",
+        "",
         "## Usage",
         "```bash",
-        "python enhance.py --input photo.jpg --output out/ --model " + model,
+        f'pip install "ednupscale @ git+{REPO_URL}.git"',
+        "ednupscale enhance --input photo.jpg --output out/ --model " + model + " --ckpt model.pt",
         "```",
-        "The checkpoint stores its own config; load it with `src.metrics.evaluate.load_model`.",
+        "The checkpoint stores its own config; load it with `ednupscale.load_model`.",
         "",
         "## Limits",
         "Lost detail cannot be recovered: the network produces a plausible image, and may",
@@ -366,7 +377,8 @@ def model(args: argparse.Namespace) -> int:
         raise SystemExit(f"checkpoint looks like a smoke run (patch {patch}px); pass --force to override")
 
     sys.path.insert(0, str(ROOT))
-    from src.models.build import build_model, count_params
+    from ednupscale.models.build import build_model, count_params
+    from ednupscale.utils.config import DEFAULT_CONFIG_PATH
 
     cfg = state["config"]
     params_mb = count_params(build_model(args.model, cfg)) / 1e6
@@ -392,7 +404,7 @@ def model(args: argparse.Namespace) -> int:
         shutil.rmtree(instance_dir)
     instance_dir.mkdir(parents=True)
     shutil.copy2(checkpoint, instance_dir / "model.pt")
-    shutil.copy2(ROOT / "configs" / "config.yaml", instance_dir / "config.yaml")
+    shutil.copy2(DEFAULT_CONFIG_PATH, instance_dir / "config.yaml")
     (instance_dir / "MODEL_CARD.md").write_text(model_metadata["description"], encoding="utf-8")
 
     instance_metadata = {
@@ -402,7 +414,7 @@ def model(args: argparse.Namespace) -> int:
         "framework": "PyTorch",
         "overview": model_card(args.model, state, params_mb, eval_summary),
         "usage": "```python\n"
-                 "from src.models.build import build_model\n"
+                 "from ednupscale import build_model\n"
                  "import torch\n"
                  f"state = torch.load('model.pt', map_location='cpu', weights_only=False)\n"
                  f"model = build_model('{args.model}', state['config']).eval()\n"

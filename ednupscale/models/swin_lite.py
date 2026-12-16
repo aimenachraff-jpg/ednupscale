@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from src.models.unet import ConvBlock
+from ednupscale.models.unet import ConvBlock
 
 
 def _partition(x: torch.Tensor, window: int) -> torch.Tensor:

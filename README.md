@@ -4,10 +4,44 @@ Blind image restoration in PyTorch, trained **only on synthetic degradations**,
 with no paired dataset. A single model maps a degraded image to a plausible clean
 image at the **same resolution**.
 
-> **Status: trained and evaluated on Kaggle; benchmark dataset and models published.**
+> **Status: trained and evaluated on Kaggle; code, benchmark dataset and models published.**
+> - Public GitHub repo & Python package: https://github.com/aimenachraff-jpg/ednupscale
 > - Benchmark dataset: https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark
 > - Model (2 instances): https://www.kaggle.com/models/aymencharafedn/ednupscale
 > - Full run log and failure list: [vault/EXPERIMENTS.md](vault/EXPERIMENTS.md).
+
+## Install & use the Python package
+
+```bash
+# install from GitHub (or: pip install . from a clone)
+pip install "ednupscale @ git+https://github.com/aimenachraff-jpg/ednupscale.git"
+# optional perceptual metric extra:
+pip install "ednupscale[metrics] @ git+https://github.com/aimenachraff-jpg/ednupscale.git"
+```
+
+Restore an image (same output resolution, tiled CPU/GPU inference):
+
+```bash
+ednupscale enhance --input photo.jpg --output out/ --model A_unet --ckpt path/to/best.pt
+# legacy wrapper still works:
+python enhance.py --input photo.jpg --output out/ --model A_unet --ckpt path/to/best.pt
+```
+
+Use it from Python:
+
+```python
+from ednupscale import apply_profile, build_model, enhance_image, load_config, load_model, restore_images
+
+cfg = apply_profile(load_config(), "cpu")
+model = build_model("A_unet", cfg).eval()  # or load_model(cfg, "A_unet", "best.pt", device)
+# restore_images("photo.jpg", "out/", model_name="A_unet", checkpoint="best.pt")
+```
+
+The default `configs/config.yaml` is bundled in the wheel (override with
+`--config` or `EDN_CONFIG`). Checkpoints are not bundled: download them from the
+[Kaggle model](https://www.kaggle.com/models/aymencharafedn/ednupscale) or train
+your own. Python API requires `torch>=2.1`; the package also exposes the
+`ednupscale` console script and `python -m ednupscale`.
 
 ## Results (measured, 100 validation images per tier)
 
@@ -40,14 +74,17 @@ image at the **same resolution**.
 ## Layout
 
 ```
-configs/config.yaml      every hyperparameter (single source of truth)
-src/utils/               config + profile resolution, env path overrides, seeding
-src/data/                selection, split, benchmark export, Dataset  (Phases 1,2,4)
-src/degradations/        second-order degradation chain               (Phase 3)
-src/models/              A: residual U-Net, B: window-attention net   (Phase 5)
-src/train/               loop, resume, EMA, logging                   (Phase 5)
-src/metrics/             PSNR/SSIM/LPIPS, baselines, evaluation       (Phase 6)
-src/inference/           tiled inference with blending                (Phase 7)
+configs/config.yaml      every hyperparameter (single source of truth; shipped in the wheel)
+ednupscale/              installable Python package
+ednupscale/cli.py        `ednupscale enhance ...` CLI entry point
+ednupscale/enhance.py    high-level restore_images() API
+ednupscale/utils/        config + profile resolution, env path overrides, seeding
+ednupscale/data/         selection, split, benchmark export, Dataset  (Phases 1,2,4)
+ednupscale/degradations/ second-order degradation chain               (Phase 3)
+ednupscale/models/       A: residual U-Net, B: window-attention net   (Phase 5)
+ednupscale/train/        loop, resume, EMA, logging                   (Phase 5)
+ednupscale/metrics/      PSNR/SSIM/LPIPS, baselines, evaluation       (Phase 6)
+ednupscale/inference/    tiled inference with blending                (Phase 7)
 kaggle/                  batch kernel runner + hardware report
 scripts/                 sanity checks, Kaggle push and publish
 tests/                   local unit tests (no GPU, no dataset)
@@ -70,14 +107,14 @@ Local checks (no dataset, no weights):
 ```bash
 python -m pytest tests -q
 python scripts/sanity_phase0.py
-python -m src.train.run --model A_unet --smoke
-python -m src.metrics.evaluate --model A_unet --smoke --limit 4 --no-lpips
+python -m ednupscale.train.run --model A_unet --smoke
+python -m ednupscale.metrics.evaluate --model A_unet --smoke --limit 4 --no-lpips
 ```
 
 ## Kaggle pipeline
 
 ```bash
-# stage the repo as a private code dataset, then push a training kernel
+# stage the repo as a Kaggle code dataset, then push a training kernel
 python scripts/kaggle_push.py --model A_unet --hours 6
 python scripts/kaggle_push.py --model B_swinir --hours 6
 
@@ -101,10 +138,10 @@ in-process fallback, plus a 20-min stall watchdog.
 
 ## Phase 0 — hardware report
 
-1. Add a fine-grained GitHub token (read-only *Contents*) as the Kaggle secret
-   `GITHUB_TOKEN`. Never paste it into a cell, never commit it.
-2. Open `kaggle/run.ipynb` on Kaggle (Internet on, GPU T4 x2 or P100).
-3. Run cells 1–3 and paste the full output back.
+1. Open `kaggle/run.ipynb` on Kaggle (Internet on, GPU T4 x2 or P100). The
+   training kernels use the private Kaggle code dataset staged by
+   `scripts/kaggle_push.py`; the GitHub repo is public for source/package users.
+2. Run cells 1–3 and paste the full output back.
 
 The cell prints GPU model, VRAM per GPU, count, compute capability, CPU cores,
 RAM, disk for `/kaggle/working` `/kaggle/temp` `/kaggle/input`, torch/CUDA/cuDNN
@@ -130,13 +167,13 @@ Current default: `hardware.profile: gpu_15gb_t4` (measured: 2 × Tesla T4
 | Phase | Status | Command (on Kaggle) |
 | --- | --- | --- |
 | 0 | done | `python kaggle/phase0_hardware.py` |
-| 1 | done on Kaggle (12,000 images) | `python -m src.data.select --source <mount> --attach <dir>` |
-| 2 | done on Kaggle (11,700 / 300) | `python -m src.data.split --val-count 300` |
-| 3 | done | `python -m src.degradations.preview --n 8` |
+| 1 | done on Kaggle (12,000 images) | `python -m ednupscale.data.select --source <mount> --attach <dir>` |
+| 2 | done on Kaggle (11,700 / 300) | `python -m ednupscale.data.split --val-count 300` |
+| 3 | done | `python -m ednupscale.degradations.preview --n 8` |
 | 4 | done | `python -m pytest tests -q` |
-| 5 | done: A 60k steps, B 32k (6 h cap) | `python -m src.train.run --model A_unet --hours 6` |
-| 6 | done: PSNR/SSIM + baselines; LPIPS missing | `python -m src.metrics.evaluate --model A_unet --real` |
-| 7 | implemented, smoke tested | `python enhance.py --input in/ --output out/` |
+| 5 | done: A 60k steps, B 32k (6 h cap) | `python -m ednupscale.train.run --model A_unet --hours 6` |
+| 6 | done: PSNR/SSIM + baselines; LPIPS missing | `python -m ednupscale.metrics.evaluate --model A_unet --real` |
+| 7 | implemented, smoke tested | `ednupscale enhance --input in/ --output out/` |
 | 8 | not implemented (optional) | GAN fine-tune, curriculum, ONNX, Gradio |
 
 ## Models
@@ -169,8 +206,8 @@ will be filled with measured numbers only.
 
 Source: the public Kaggle mirror `innominate817/pexels-110k-768p-min-jpg`
 (110k Pexels photos, short side ≥ 768 px), mounted read-only. The Pexels API
-collector (`src/data/collect.py`) stays as a fallback and needs `PEXELS_API_KEY`.
-Selection is deterministic (`src/data/select.py`); every validation image is
+collector (`ednupscale/data/collect.py`) stays as a fallback and needs `PEXELS_API_KEY`.
+Selection is deterministic (`ednupscale/data/select.py`); every validation image is
 recorded in `data/metadata.csv` (URL, author, licence, category, dimensions).
 The CSV is committed; images never are.
 
@@ -186,8 +223,7 @@ Real degraded test photos come from a private Kaggle dataset under
 ## Secrecy and repo hygiene
 
 - `gh` creates the repo; the token lives in `gh`'s keyring, not in the repo.
-- On Kaggle, `GITHUB_TOKEN` comes from Kaggle Secrets; error messages are
-  sanitised before printing.
+- The repo is public; secrets and tokens are never committed.
 - `.gitignore` blocks `data/`, `checkpoints/`, `outputs/`, weights and logs.
 - `scripts/sanity_phase0.py` scans for secret patterns and files over 2 MB.
 

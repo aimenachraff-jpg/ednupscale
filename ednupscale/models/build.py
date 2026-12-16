@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from torch import nn
 
-from src.models.swin_lite import SwinLite
-from src.models.unet import ResidualUNet
+from ednupscale.models.swin_lite import SwinLite
+from ednupscale.models.unet import ResidualUNet
 
 
 def build_model(name: str, cfg: dict) -> nn.Module:

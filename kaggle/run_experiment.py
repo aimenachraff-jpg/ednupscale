@@ -76,7 +76,7 @@ def _zip_has_repo(archive: Path) -> bool:
 
     try:
         with zipfile.ZipFile(archive) as handle:
-            return any(name.startswith("src/data/select.py") for name in handle.namelist())
+            return any(name.startswith("ednupscale/data/select.py") for name in handle.namelist())
     except Exception:  # noqa: BLE001
         return False
 
@@ -102,7 +102,7 @@ def _iter_dirs(root: Path, max_depth: int = 5, cap: int = 600):
 
 
 def _is_repo(folder: Path) -> bool:
-    return (folder / "src" / "data" / "select.py").is_file()
+    return (folder / "ednupscale" / "data" / "select.py").is_file()
 
 
 def locate_code(log: Tee, attempts: int = 30, delay: int = 5) -> Path:
@@ -135,7 +135,7 @@ def bootstrap(log: Tee) -> None:
     else:
         shutil.unpack_archive(str(source), str(REPO))
         log(f"code: unpacked {source.name}")
-    missing = [name for name in ("src", "configs", "kaggle/phase0_hardware.py") if not (REPO / name).exists()]
+    missing = [name for name in ("ednupscale", "configs", "kaggle/phase0_hardware.py") if not (REPO / name).exists()]
     if missing:
         raise RuntimeError(f"code dataset incomplete, missing: {missing}")
     log(f"code: {len(list(REPO.rglob('*.py')))} python files from {source} into {REPO}")
@@ -200,7 +200,7 @@ def prepare_paths(log: Tee) -> None:
 def _config_value(dotted: str, default):
     try:
         sys.path.insert(0, str(REPO))
-        from src.utils.config import get, load_config
+        from ednupscale.utils.config import get, load_config
 
         return get(load_config(), dotted)
     except Exception:  # noqa: BLE001
@@ -221,20 +221,20 @@ def stage_data(log: Tee) -> Path:
     if pool == "all":
         os.environ["EDN_CLEAN_DIR"] = str(root)
         log(f"pool=all: training reads directly from {root}")
-        run([PY, "-m", "src.data.split", "--clean-dir", str(root)], log)
-        run([PY, "-m", "src.data.select", "--attach", str(root)], log)
+        run([PY, "-m", "ednupscale.data.split", "--clean-dir", str(root)], log)
+        run([PY, "-m", "ednupscale.data.select", "--attach", str(root)], log)
     else:
         per_category = int(
             os.environ.get("EDN_PER_CATEGORY", "0") or 0
         ) or int(_config_value("data.local_pool_per_category", 1500))
         log(f"pool=local: copying {per_category}/category from {root}")
-        run([PY, "-m", "src.data.select", "--source", str(root), "--per-category", str(per_category)], log)
-        run([PY, "-m", "src.data.split"], log)
+        run([PY, "-m", "ednupscale.data.select", "--source", str(root), "--per-category", str(per_category)], log)
+        run([PY, "-m", "ednupscale.data.split"], log)
     return root
 
 
 def stage_preview(log: Tee) -> None:
-    run([PY, "-m", "src.degradations.preview", "--n", "8", "--out", "outputs/degradation_grid.png"], log)
+    run([PY, "-m", "ednupscale.degradations.preview", "--n", "8", "--out", "outputs/degradation_grid.png"], log)
     target = RESULTS / "degradation_grid.png"
     source = REPO / "outputs" / "degradation_grid.png"
     if source.is_file():
@@ -243,7 +243,7 @@ def stage_preview(log: Tee) -> None:
 
 
 def stage_train(log: Tee, model: str, hours: float) -> None:
-    run([PY, "-m", "src.train.run", "--model", model, "--hours", str(hours)], log, timeout=hours * 3600 + 1800)
+    run([PY, "-m", "ednupscale.train.run", "--model", model, "--hours", str(hours)], log, timeout=hours * 3600 + 1800)
 
 
 def stage_lpips(log: Tee) -> None:
@@ -270,7 +270,7 @@ def stage_lpips(log: Tee) -> None:
 
 def stage_eval(log: Tee, model: str) -> None:
     limit = int(os.environ.get("EDN_EVAL_LIMIT", "100"))
-    run([PY, "-m", "src.metrics.evaluate", "--model", model, "--limit", str(limit), "--real"], log)
+    run([PY, "-m", "ednupscale.metrics.evaluate", "--model", model, "--limit", str(limit), "--real"], log)
 
 
 def stage_benchmark(log: Tee) -> None:
@@ -278,7 +278,7 @@ def stage_benchmark(log: Tee) -> None:
         return
     limit = int(os.environ.get("EDN_EVAL_LIMIT", "100"))
     out = Path("/kaggle/working/benchmark")
-    run([PY, "-m", "src.data.benchmark", "--limit", str(limit), "--out", str(out)], log)
+    run([PY, "-m", "ednupscale.data.benchmark", "--limit", str(limit), "--out", str(out)], log)
     shutil.make_archive(str(RESULTS / "benchmark"), "zip", root_dir=str(out))
     log(f"benchmark zip -> {RESULTS / 'benchmark.zip'}")
 
@@ -316,7 +316,7 @@ def copy_artifacts(log: Tee, model: str) -> None:
 
 def load_config() -> dict:
     sys.path.insert(0, str(REPO))
-    from src.utils.config import load_config as loader
+    from ednupscale.utils.config import load_config as loader
 
     return loader()
 

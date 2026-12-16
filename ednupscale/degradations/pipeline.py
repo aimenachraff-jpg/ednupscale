@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from src.degradations.ops import CONFIG_SECTION, OPS, _jpeg_once
+from ednupscale.degradations.ops import CONFIG_SECTION, OPS, _jpeg_once
 
 Array = np.ndarray
 

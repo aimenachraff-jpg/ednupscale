@@ -18,7 +18,8 @@ Related: [[DATASET]] · [[DECISIONS]] · [[EXPERIMENTS]]
 | --- | --- | --- | --- |
 | `ednupscale-benchmark` | Dataset | public | 100 validation images × {clean, easy, medium, hard} + metadata + licence notes + checksums |
 | `ednupscale` | Model | public | one instance per experiment (`a-residual-unet`, `b-window-attention-unet`): `model.pt`, `config.yaml`, model card |
-| `ednupscale-code` | Dataset | **private** | the repo source, attached to kernels because the GitHub repo is private |
+| `ednupscale-code` | Dataset | **private** | staged repo source attached to training kernels (GitHub repo is public since D034; the code dataset still pins the exact code for each run) |
+| `ednupscale` (GitHub) | Repo + Python package | **public** | source, package `ednupscale` (wheel/sdist, CLI), vault, docs |
 | raw Pexels corpus | — | never | stays on Kaggle, not redistributed |
 | real degraded test photos | — | never | private, inference only |
 
@@ -58,6 +59,7 @@ python scripts/publish_kaggle.py model --model A_unet \
 | `ednupscale-code` (private) | created, versioned with the kernels |
 | `ednupscale-train-a-unet` kernel | v7 COMPLETE |
 | `ednupscale-train-b-swinir` kernel | v5 COMPLETE |
+| https://github.com/aimenachraff-jpg/ednupscale | **public** GitHub repo + installable package `ednupscale` (D034) |
 
 Publishing notes:
 - The model card is generated from the checkpoint's own `config` + the eval JSON;
@@ -79,6 +81,10 @@ Publishing notes:
 - Model tags: `ApiUpdateModelRequest` and the CLI expose no tags field, so the
   model carries title/subtitle/description and `tags: []` (dataset has the tags).
   Workaround for the CLI field-mask bug in `provenanceSources`: P012.
+- 2026-12-16 GitHub public + packaging: `src/` → `ednupscale/`, `pyproject.toml`,
+  Apache-2.0 `LICENSE`, console script `ednupscale`, config bundled in wheel;
+  `scripts/publish_kaggle.py` cards now link the public GitHub repo and show
+  `pip install "ednupscale @ git+..."` + `from ednupscale import build_model`.
 - Profile badges checked 2026-12-16: `Dataset Creator Badge` and
   `API Dataset Creator Badge` present; no separate "Model Creator" badge exists
   in the profile badge list — the public model is credited on the model page

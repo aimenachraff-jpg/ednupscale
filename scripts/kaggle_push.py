@@ -21,13 +21,16 @@ BUILD = ROOT / "build" / "kaggle"
 CODE_ID = "aymencharafedn/ednupscale-code"
 MIRROR_ID = "innominate817/pexels-110k-768p-min-jpg"
 INCLUDE = [
-    "src",
+    "ednupscale",
     "configs",
     "kaggle",
     "scripts",
     "tests",
     "enhance.py",
     "requirements.txt",
+    "pyproject.toml",
+    "LICENSE",
+    "MANIFEST.in",
     "pytest.ini",
     "README.md",
 ]

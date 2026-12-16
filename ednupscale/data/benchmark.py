@@ -3,7 +3,7 @@
 Built from the validation split only (never trained on). Full-resolution images,
 deterministic degradations, one folder per tier, metadata and licence notes.
 
-    python -m src.data.benchmark --limit 100 --out /kaggle/working/benchmark
+    python -m ednupscale.data.benchmark --limit 100 --out /kaggle/working/benchmark
 
 The folder is ready to publish as a Kaggle dataset (see scripts/publish_kaggle.py).
 """
@@ -19,11 +19,11 @@ from pathlib import Path
 
 import cv2
 
-from src.data.collect import CSV_COLUMNS, LICENSE
-from src.data.dataset import read_rgb, seed_for
-from src.data.split import read_list
-from src.degradations.pipeline import DegradationPipeline
-from src.utils.config import apply_profile, get, load_config
+from ednupscale.data.collect import CSV_COLUMNS, LICENSE
+from ednupscale.data.dataset import read_rgb, seed_for
+from ednupscale.data.split import read_list
+from ednupscale.degradations.pipeline import DegradationPipeline
+from ednupscale.utils.config import DEFAULT_CONFIG_PATH, apply_profile, get, load_config
 
 TIERS = ("easy", "medium", "hard")
 README = """# ednupscale — blind restoration benchmark
@@ -133,7 +133,7 @@ def build(cfg: dict, out: Path, limit: int | None, quality: int, min_images: int
     (out / "LICENSE-IMAGES.md").write_text(LICENSE_IMAGES, encoding="utf-8")
     config_source = Path(get(cfg, "paths.repo_root")) / "configs" / "config.yaml"
     if not config_source.is_file():
-        config_source = Path(__file__).resolve().parents[2] / "configs" / "config.yaml"
+        config_source = DEFAULT_CONFIG_PATH
     shutil.copy2(config_source, out / "config-degradation.yaml")
 
     kept = subset_metadata(Path(get(cfg, "paths.metadata_csv")), set(names), out / "metadata.csv")

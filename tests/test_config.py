@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.utils.config import (
+from ednupscale.utils.config import (
     ConfigError,
     apply_profile,
     get,

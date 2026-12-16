@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ednupscale"
+dynamic = ["version"]
+description = "Blind image restoration in PyTorch with synthetic second-order degradation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Aymen Charaf edn" }]
+keywords = [
+    "image restoration",
+    "denoising",
+    "deblurring",
+    "super-resolution",
+    "pytorch",
+    "computer vision",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "pyyaml>=6.0",
+    "tqdm>=4.66",
+    "scikit-image>=0.22",
+    "opencv-python-headless>=4.8",
+    "torch>=2.1",
+]
+
+[project.optional-dependencies]
+metrics = ["lpips==0.1.4"]
+dev = ["pytest>=8.0", "build>=1.2", "twine>=5.0"]
+
+[project.scripts]
+ednupscale = "ednupscale.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/aimenachraff-jpg/ednupscale"
+Repository = "https://github.com/aimenachraff-jpg/ednupscale"
+Issues = "https://github.com/aimenachraff-jpg/ednupscale/issues"
+"Kaggle dataset" = "https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark"
+"Kaggle model" = "https://www.kaggle.com/models/aymencharafedn/ednupscale"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.dynamic]
+version = { attr = "ednupscale._version.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ednupscale*"]
+
+# Keep the single source of truth config at configs/config.yaml in the repo and
+# install a copy under <prefix>/share/ednupscale so ``load_config()`` can find
+# it after a wheel install.
+[tool.setuptools.data-files]
+"share/ednupscale" = ["configs/config.yaml"]

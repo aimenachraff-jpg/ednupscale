@@ -65,7 +65,7 @@ Both training kernels (A v3, B v1) failed **2.3 s** after start with
 while `kaggle kernels pull -m` showed both datasets attached and the dataset was
 `ready`. Script kernels start before the dataset mount is visible. Fix: the
 runner now polls `/kaggle/input` for up to 5 minutes, searches any mounted folder
-(or zip) containing `src/data/select.py`, and logs the directory listing on every
+(or zip) containing `ednupscale/data/select.py`, and logs the directory listing on every
 failed attempt so a real mount problem is diagnosable from `run.log`. A notebook
 kernel variant is staged as a fallback (`--kernel-type notebook`).
 

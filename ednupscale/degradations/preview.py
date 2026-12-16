@@ -1,6 +1,6 @@
 """Write a 2-row realism grid: clean thumbnails on top, degraded below.
 
-    python -m src.degradations.preview --data-dir data/clean --n 20 --out grid.png
+    python -m ednupscale.degradations.preview --data-dir data/clean --n 20 --out grid.png
 """
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.data.dataset import list_images, read_rgb
-from src.degradations.pipeline import DegradationPipeline
-from src.utils.config import apply_profile, get, load_config
+from ednupscale.data.dataset import list_images, read_rgb
+from ednupscale.degradations.pipeline import DegradationPipeline
+from ednupscale.utils.config import apply_profile, get, load_config
 
 THUMB = 256
 

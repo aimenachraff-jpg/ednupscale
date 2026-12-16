@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-from src.train.run import first_batch
+from ednupscale.train.run import first_batch
 
 
 class SlowIterator:

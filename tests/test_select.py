@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 import pytest
 
-from src.data.select import category_of, photo_id, pick, select
+from ednupscale.data.select import category_of, photo_id, pick, select
 
 
 def _write(path: Path, seed: int) -> None:
@@ -53,7 +53,7 @@ def test_photo_id() -> None:
 
 
 def test_pick_is_deterministic_and_capped(mirror: Path) -> None:
-    from src.data.dataset import list_images
+    from ednupscale.data.dataset import list_images
 
     files = list_images(mirror)
     first = pick(files, per_category=2, seed=7)
@@ -114,7 +114,7 @@ def test_fast_pool_copies_without_decoding(mirror: Path, tmp_path: Path) -> None
 
 
 def test_attach_writes_metadata_without_copying(mirror: Path, tmp_path: Path) -> None:
-    from src.data.select import attach
+    from ednupscale.data.select import attach
 
     names = sorted(path.name for path in mirror.glob("*.jpg"))[:3]
     before = len(list(mirror.glob("*")))

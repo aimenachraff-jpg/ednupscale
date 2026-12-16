@@ -16,7 +16,7 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
-from src.degradations.pipeline import DegradationPipeline
+from ednupscale.degradations.pipeline import DegradationPipeline
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 

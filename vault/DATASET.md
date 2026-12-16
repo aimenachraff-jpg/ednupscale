@@ -19,7 +19,7 @@ Related: [[PUBLISHING]] · [[PHASES]] · [[DECISIONS]] · [[PROJECT]]
 | Source | Role | Fact |
 | --- | --- | --- |
 | Kaggle mirror `innominate817/pexels-110k-768p-min-jpg` | primary | 110k Pexels JPEGs, short side ≥ 768 px, 61.9 GB, mounted read-only at `/kaggle/input` |
-| Pexels API (`src/data/collect.py`) | fallback | needs `PEXELS_API_KEY`; same licence, slower, never executed |
+| Pexels API (`ednupscale/data/collect.py`) | fallback | needs `PEXELS_API_KEY`; same licence, slower, never executed |
 | DIV2K / Flickr2K | extension | not used |
 
 Licence: [Pexels License](https://www.pexels.com/license/) — free use and
@@ -28,7 +28,7 @@ modification, no resale of unaltered copies, attribution recorded per image.
 themselves are never committed and never redistributed by this repo (the public
 benchmark is a separate, attributed release — see [[PUBLISHING]]).
 
-## Selection (`src/data/select.py`)
+## Selection (`ednupscale/data/select.py`)
 
 - deterministic: seed `project.seed: 1337`, same source + seed → same list
 - default `data.pool: local`: 1500 images × 8 categories ≈ **12k**, copied to
@@ -90,7 +90,7 @@ https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark — status
 `ready`. 100 validation images × `clean` / `easy` / `medium` / `hard` = 405
 files, 67.9 MiB; `metadata.csv` (100 rows), `checksums.sha256`,
 `config-degradation.yaml` (exact config snapshot), `LICENSE-IMAGES.md`, `README.md`,
-`benchmark.json`. Built by `src/data/benchmark.py` on Kaggle (70 s), identical
+`benchmark.json`. Built by `ednupscale/data/benchmark.py` on Kaggle (70 s), identical
 degradations as the evaluation.
 
 ## What the model actually sees

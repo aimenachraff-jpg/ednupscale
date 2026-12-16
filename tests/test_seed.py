@@ -6,7 +6,7 @@ import random
 
 import numpy as np
 
-from src.utils.seed import set_seed, worker_init_fn
+from ednupscale.utils.seed import set_seed, worker_init_fn
 
 
 def test_python_and_numpy_reproducible() -> None:

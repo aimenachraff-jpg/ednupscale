@@ -6,8 +6,8 @@ import cv2
 import numpy as np
 import pytest
 
-from src.degradations.pipeline import DegradationPipeline
-from src.utils.config import load_config
+from ednupscale.degradations.pipeline import DegradationPipeline
+from ednupscale.utils.config import load_config
 
 
 @pytest.fixture(scope="module")

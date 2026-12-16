@@ -6,8 +6,8 @@ import cv2
 import numpy as np
 import pytest
 
-from src.degradations.ops import OPS
-from src.utils.config import load_config
+from ednupscale.degradations.ops import OPS
+from ednupscale.utils.config import load_config
 
 
 @pytest.fixture(scope="module")
