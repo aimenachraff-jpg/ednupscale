@@ -39,7 +39,6 @@ DATASET_KEYWORDS = [
     "deep learning",
     "denoising",
     "image super resolution",
-    "artificial intelligence",
 ]
 DATASET_DESCRIPTION = """\
 # ednupscale - blind image restoration benchmark
