@@ -1,5 +1,7 @@
 # ednupscale
 
+![ednupscale — blind restoration, reverse degradation training](docs/assets/banner.png)
+
 Blind image restoration in PyTorch, trained **only on synthetic degradations**,
 with no paired dataset. A single model maps a degraded image to a plausible clean
 image at the **same resolution**.
@@ -9,6 +11,29 @@ image at the **same resolution**.
 > - Benchmark dataset: https://www.kaggle.com/datasets/aymencharafedn/ednupscale-benchmark
 > - Model (2 instances): https://www.kaggle.com/models/aymencharafedn/ednupscale
 > - Full run log and failure list: [vault/EXPERIMENTS.md](vault/EXPERIMENTS.md).
+
+## Method — Reverse Degradation Training (RDT)
+
+We never collect a degraded/clean pair. Instead we take a clean photograph,
+push it through a **second-order** synthetic degradation chain (two passes,
+shuffled operators, random severity), and train one model to invert the whole
+process:
+
+- `x` clean → degrade pass 1 → degrade pass 2 → `y` → model `f` → `x̂ ≈ x`
+- loss `L1(x̂, x)`, patch-wise, on synthetic pairs only
+- operator pool: Gaussian blur, noise, down/up resize, JPEG (always the final
+  pass, size preserved), colour jitter/desaturation, oversharpening, banding,
+  vignette — each with its own probability and severity range
+- tiers by draw probability: easy 40%, medium 40%, hard 20%
+- deterministic: `seed = blake2b(filename) + val_seed`, so every input is
+  reproducible byte-for-byte
+
+![Reverse Degradation Training method](docs/assets/method.png)
+
+Naming note: "Reverse Degradation Training" is our label for the setup, not a
+new algorithm claim. The degradation chain follows the second-order approach
+popularised by Real-ESRGAN; the benchmark, the two models and the measurements
+are ours.
 
 ## Install & use the Python package
 

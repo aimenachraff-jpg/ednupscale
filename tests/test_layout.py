@@ -26,6 +26,9 @@ def test_gitignore_covers_heavy_artifacts() -> None:
 def test_no_dataset_files_in_repo() -> None:
     heavy = {".png", ".jpg", ".jpeg", ".webp", ".pth", ".pt", ".ckpt"}
     ignored = {"data", "outputs", "checkpoints", "build", "__pycache__", ".pytest_cache"}
+    # Small, hand-made documentation assets (README banner and method diagram) are
+    # allowed; they are not dataset or checkpoint files.
+    doc_assets = ("docs", "assets")
     offenders = [
         path
         for path in ROOT.rglob("*")
@@ -33,6 +36,7 @@ def test_no_dataset_files_in_repo() -> None:
         and path.suffix.lower() in heavy
         and ".git" not in path.parts
         and not ignored & set(path.relative_to(ROOT).parts)
+        and path.relative_to(ROOT).parts[:2] != doc_assets
         and not any(part.startswith("test_out") for part in path.relative_to(ROOT).parts)
         and "test_images" not in path.relative_to(ROOT).parts
     ]
