@@ -136,23 +136,52 @@ def _smoke_overrides(cfg: dict) -> None:
     cfg["models"]["B_swinir"].update({"dims": [16, 32], "blocks": [1, 1], "heads": [2, 4]})
 
 
-def build_loaders(cfg: dict, train_paths: list[Path], val_paths: list[Path]) -> tuple[DataLoader, DataLoader]:
+def build_loaders(
+    cfg: dict, train_paths: list[Path], val_paths: list[Path], workers: int | None = None
+) -> tuple[DataLoader, DataLoader]:
     train_dataset = RestorationDataset(train_paths, cfg, train=True)
     val_dataset = RestorationDataset(val_paths, cfg, train=False)
-    workers = int(get(cfg, "train.num_workers"))
+    num_workers = int(get(cfg, "train.num_workers")) if workers is None else int(workers)
     pin = torch.cuda.is_available()
     train_loader = DataLoader(
         train_dataset,
         batch_size=int(get(cfg, "train.batch_size")),
         shuffle=True,
-        num_workers=workers,
+        num_workers=num_workers,
         pin_memory=pin,
         drop_last=len(train_dataset) >= int(get(cfg, "train.batch_size")),
-        worker_init_fn=worker_init_fn,
+        worker_init_fn=worker_init_fn if num_workers > 0 else None,
         persistent_workers=False,
     )
     val_loader = DataLoader(val_dataset, batch_size=1, shuffle=False, num_workers=0)
     return train_loader, val_loader
+
+
+def use_spawn_start_method() -> None:
+    """DataLoader workers on this Kaggle image deadlock with the fork method."""
+    try:
+        import torch.multiprocessing as mp
+
+        mp.set_start_method("spawn", force=True)
+        print("loader: multiprocessing start method = spawn", flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print(f"loader: could not set spawn ({exc}); keeping default", flush=True)
+
+
+def first_batch(iterator, timeout: float):
+    """Return the first batch, or None if the loader does not deliver in time."""
+    box: dict = {}
+
+    def pull() -> None:
+        try:
+            box["batch"] = next(iterator)
+        except Exception as exc:  # noqa: BLE001
+            box["error"] = exc
+
+    thread = threading.Thread(target=pull, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    return box.get("batch")
 
 
 def _lr_lambda(warmup: int, total: int, min_ratio: float):
@@ -238,11 +267,15 @@ def train(cfg: dict, model_name: str, device: torch.device) -> None:
         stale = int(state.get("stale", 0))
         print(f"resumed from {latest} at epoch {start_epoch}, step {step}, best {best_psnr:.3f} dB")
 
-    train_loader, val_loader = build_loaders(
-        cfg,
-        [Path(get(cfg, "paths.clean_dir")) / name for name in read_list(Path(get(cfg, "paths.splits_dir")) / "train.txt")],
-        [Path(get(cfg, "paths.clean_dir")) / name for name in read_list(Path(get(cfg, "paths.splits_dir")) / "val.txt")],
-    )
+    train_names = read_list(Path(get(cfg, "paths.splits_dir")) / "train.txt")
+    val_names = read_list(Path(get(cfg, "paths.splits_dir")) / "val.txt")
+    clean_dir = Path(get(cfg, "paths.clean_dir"))
+    train_paths = [clean_dir / name for name in train_names]
+    val_paths = [clean_dir / name for name in val_names]
+
+    if int(get(cfg, "train.num_workers")) > 0:
+        use_spawn_start_method()
+    train_loader, val_loader = build_loaders(cfg, train_paths, val_paths)
     start_watchdog(float(train_cfg.get("stall_minutes", 20)))
 
     # Preflight: touch a few real samples before the GPU starts. A stalled or
@@ -258,6 +291,22 @@ def train(cfg: dict, model_name: str, device: torch.device) -> None:
 
     started = time.time()
     iterator = iter(train_loader)
+    timeout = float(train_cfg.get("first_batch_timeout_s", 240))
+    pending = first_batch(iterator, timeout)
+    if pending is None:
+        workers = int(get(cfg, "train.num_workers"))
+        print(f"loader: no batch within {timeout:.0f}s with {workers} workers; "
+              f"continuing in-process (num_workers=0)", flush=True)
+        _PROGRESS[0] = time.time()
+        cfg["train"]["num_workers"] = 0
+        train_loader, val_loader = build_loaders(cfg, train_paths, val_paths, workers=0)
+        iterator = iter(train_loader)
+        pending = first_batch(iterator, 600)
+        if pending is None:
+            raise RuntimeError("data loader delivered no batch even with num_workers=0")
+        print("loader: in-process loading works", flush=True)
+    _PROGRESS[0] = time.time()
+
     model.train()
     heartbeat = int(train_cfg.get("heartbeat_steps", 10))
     print(f"data: {len(train_loader.dataset)} train images, {len(val_loader.dataset)} val images, "
@@ -267,11 +316,14 @@ def train(cfg: dict, model_name: str, device: torch.device) -> None:
         for _ in range(int(train_cfg["iters_per_epoch"])):
             step += 1
             wait_started = time.time()
-            try:
-                batch = next(iterator)
-            except StopIteration:
-                iterator = iter(train_loader)
-                batch = next(iterator)
+            if pending is not None:
+                batch, pending = pending, None
+            else:
+                try:
+                    batch = next(iterator)
+                except StopIteration:
+                    iterator = iter(train_loader)
+                    batch = next(iterator)
             batch_wait = time.time() - wait_started
             _PROGRESS[0] = time.time()
             degraded = batch["degraded"].to(device, non_blocking=True)

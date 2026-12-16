@@ -209,6 +209,8 @@ train:
   resume: true
   heartbeat_steps: 10       # log every step for the first N steps (watch data loading)
   stall_minutes: 20         # hard exit if a step makes no progress for this long
+  loader_start_method: spawn  # fork deadlocks on this Kaggle image (P011)
+  first_batch_timeout_s: 240  # if workers never deliver, fall back to in-process loading
   perceptual:
     enabled: false          # optional VGG loss, needs approval to download
     weight: 0.05

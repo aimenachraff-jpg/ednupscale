@@ -44,21 +44,29 @@ benchmark is a separate, attributed release — see [[PUBLISHING]]).
 - `pool: per_category` = the same copy with full filters (Laplacian + pHash) and
   optional 2× INTER_AREA downscale
 
-## Counts — pending the Kaggle run
+## Counts — measured on Kaggle 2026-12-15/16 (`selection.json`)
 
-Filled from `selection.json` after the next kernel run. `—` means not measured.
+Fast local pool, 1500 per category requested, no pixel decode, originals copied.
 
 | Category | Target | Kept |
 | --- | --- | --- |
-| portrait | 1500 | — |
-| landscape | 1500 | — |
-| urban | 1500 | — |
-| indoor | 1500 | — |
-| night | 1500 | — |
-| text_signs | 1500 | — |
-| food | 1500 | — |
-| texture | 1500 | — |
-| **total kept** | 12000 | — |
+| portrait | 1500 | 1500 |
+| landscape | 1500 | 1500 |
+| urban | 1500 | 1500 |
+| indoor | 1500 | **711** (only 711 tagged images in the mirror) |
+| night | 1500 | **1417** (only 1417) |
+| text_signs | 1500 | **147** (only 147) |
+| food | 1500 | 1500 |
+| texture | 1500 | 1500 |
+| other (fill) | — | 2225 |
+| **total kept** | 12000 | **12000** |
+
+Notes: the mirror has no category field, so short categories are topped up from
+the unmatched pool (that is where the 2225 `other` images come from).
+`attributes_df.json` was **not** found on the mount (`attributes: 0 rows`), so
+`author` is empty and `source_url` falls back to
+`https://www.pexels.com/photo/<id>/` built from the filename id. Copying 12,000
+original JPEGs off the read-only mount took 1499 s (~8 files/s).
 
 ## metadata.csv columns
 

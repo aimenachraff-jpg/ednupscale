@@ -85,3 +85,15 @@ reading random files straight off the read-only dataset mount. Fixes:
 - `stall_minutes: 20` watchdog thread that aborts the process if no step
   completes, so a hung read costs minutes and still writes the log;
 - preflight of 5 real samples before the first optimizer step.
+
+## P011 — DataLoader workers deadlocked under fork (P010's real cause)
+
+v6 answered the I/O question: the 12k local pool copied in 1499 s and
+`preflight: 5 samples in 0.2s` proved reads were fast, split 11700/300 — then the
+first **batch** never arrived and the watchdog aborted at 20.5 min. The hang was
+in the worker processes, not in the data.
+
+Fix: `spawn` start method for the loader (`train.loader_start_method`, torch 2.11
+on this image), plus `train.first_batch_timeout_s: 240` — if workers still never
+deliver, the loader is rebuilt with `num_workers=0` and training continues
+in-process. The run log states which path was used.

@@ -12,11 +12,11 @@ Related: [[PROJECT]] · [[DECISIONS]] · [[EXPERIMENTS]]
 | Phase | Scope | Status | Evidence |
 | --- | --- | --- | --- |
 | 0 | Repo, config, vault, Kaggle hardware cell | done | measured T4×2 report → [[HARDWARE]] |
-| 1 | Corpus selection, provenance CSV | code done, run pending | mount listing 109,971 images; local ~12k pool |
-| 2 | 300-image val split, disjoint | done on Kaggle | `train.txt` 109,671 / `val.txt` 300 written |
+| 1 | Corpus selection, provenance CSV | **done on Kaggle** | 109,971 listed, 12,000 copied in 1499 s, per-category counts in [[DATASET]] |
+| 2 | 300-image val split, disjoint | done | `train.txt` 11,700 / `val.txt` 300 |
 | 3 | Second-order degradation + realism grid | done | grid written on Kaggle (2048×512) |
-| 4 | Dataset/DataLoader | done | shape/range/determinism tests; preflight on Kaggle |
-| 5 | Experiments A and B | blocked on a data-path fix | v5 hung 11 h (see [[PROBLEMS]] P010), rerun queued |
+| 4 | Dataset/DataLoader | done, worker model fixed | preflight 0.2 s; fork deadlock → spawn + fallback ([[PROBLEMS]] P011) |
+| 5 | Experiments A and B | rerun queued (v7) | v6 aborted by the watchdog after 20.5 min |
 | 6 | Evaluation, baselines, real photos | implemented, not yet run on real data | eval JSON/CSV/grids verified on mock data |
 | 7 | Tiled CLI inference | implemented, smoke tested | `enhance.py` ran on a smoke checkpoint |
 | 8 | Optional extras | not implemented | deliberately skipped |
